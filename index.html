@@ -710,6 +710,11 @@
   // Fetches the same Open-Meteo series the baked edition embedded,
   // assembles the identical window.__TAIDE_BAKED shape, then starts
   // the page's main script (kept untouched in the text/plain block).
+  // Past days (from 2025-05-01) are merged in as well: the Marine API
+  // serves past ranges directly, and past weather comes from the
+  // Open-Meteo Archive (ERA5). Where past and forecast data overlap,
+  // the forecast values win. A past fetch that fails is skipped, so
+  // those days simply stay empty instead of blocking the page.
   var F = function (a, b) { return a + b; };
   var SPOTS = {
     base:  { lat: F("41.015", "224"), lon: F("140.321", "011") },
@@ -718,7 +723,10 @@
   var SOUTH = { lat: F("40.6", "5"), lon: F("139.8", "5") };
   var MARINE_VARS = "wave_height,swell_wave_height,swell_wave_period,swell_wave_direction,sea_surface_temperature,ocean_current_velocity,ocean_current_direction";
   var WX_VARS = "wind_speed_10m,wind_direction_10m,temperature_2m,pressure_msl,precipitation_probability,precipitation";
+  var ARCHIVE_VARS = "wind_speed_10m,wind_direction_10m,temperature_2m,pressure_msl,precipitation";
+  var SOUTH_VARS = "ocean_current_velocity,ocean_current_direction";
   var TZ = "Asia%2FTokyo";
+  var PAST_START = "2025-05-01";
 
   function jstShifted() { return new Date(Date.now() + 9 * 3600 * 1000); }
   function pad(n) { return (n < 10 ? "0" : "") + n; }
@@ -736,6 +744,7 @@
   var dEnd = fmtDate(addDays(today, 7));
   var dWxStart = fmtDate(addDays(today, -2));
   var dSouthStart = fmtDate(addDays(today, -16));
+  var dPastEnd = fmtDate(addDays(today, -1));
 
   function marineUrl(p, s, e, vars) {
     return "https://marine-api.open-meteo.com/v1/marine?latitude=" + p.lat + "&longitude=" + p.lon +
@@ -745,6 +754,11 @@
     return base + "?latitude=" + p.lat + "&longitude=" + p.lon +
       "&hourly=" + WX_VARS + "&daily=sunrise,sunset&models=gfs_seamless&timezone=" + TZ +
       "&start_date=" + dWxStart + "&end_date=" + dEnd;
+  }
+  function archiveUrl(p) {
+    return "https://archive-api.open-meteo.com/v1/archive?latitude=" + p.lat + "&longitude=" + p.lon +
+      "&hourly=" + ARCHIVE_VARS + "&timezone=" + TZ +
+      "&start_date=" + PAST_START + "&end_date=" + dPastEnd;
   }
   function getJson(url) {
     return fetch(url).then(function (r) {
@@ -757,10 +771,53 @@
       return getJson(wxUrl("https://historical-forecast-api.open-meteo.com/v1/forecast", p));
     });
   }
+  // Past fetches are best-effort: any failure resolves to null and the
+  // merge below just proceeds without that range.
+  function soft(promise) {
+    return promise.then(function (j) {
+      return (j && j.hourly && j.hourly.time) ? j.hourly : null;
+    }).catch(function () { return null; });
+  }
+  // Merge two hourly blocks over the union of their times. "over"
+  // (the forecast-window fetch) wins wherever both have a time. Past
+  // rows whose values are all null are dropped, so a day with no real
+  // data stays honestly empty instead of showing blank values.
+  function mergeHourly(past, over, vars) {
+    if (!past) return over;
+    if (!over || !over.time) return past;
+    var rows = {};
+    var i, t, row, allNull, v;
+    for (i = 0; i < past.time.length; i++) {
+      t = past.time[i];
+      row = {};
+      allNull = true;
+      for (v = 0; v < vars.length; v++) {
+        row[vars[v]] = (past[vars[v]] && past[vars[v]][i] !== undefined) ? past[vars[v]][i] : null;
+        if (row[vars[v]] !== null) allNull = false;
+      }
+      if (!allNull) rows[t] = row;
+    }
+    for (i = 0; i < over.time.length; i++) {
+      t = over.time[i];
+      row = {};
+      for (v = 0; v < vars.length; v++) {
+        row[vars[v]] = (over[vars[v]] && over[vars[v]][i] !== undefined) ? over[vars[v]][i] : null;
+      }
+      rows[t] = row;
+    }
+    var times = Object.keys(rows).sort();
+    var out = { time: times };
+    vars.forEach(function (name) {
+      out[name] = times.map(function (tt) { return rows[tt][name]; });
+    });
+    return out;
+  }
   function spotData(p) {
     return Promise.all([
       getJson(marineUrl(p, dToday, dEnd, MARINE_VARS)),
-      getWx(p)
+      getWx(p),
+      soft(getJson(marineUrl(p, PAST_START, dPastEnd, MARINE_VARS))),
+      soft(getJson(archiveUrl(p)))
     ]).then(function (res) {
       if (!res[0] || !res[0].hourly || !res[1] || !res[1].hourly || !res[1].daily) throw new Error("bad shape");
       var daily = res[1].daily;
@@ -770,7 +827,19 @@
         Object.keys(daily).forEach(function (k) { trimmed[k] = daily[k].slice(cut); });
         daily = trimmed;
       }
-      return { marine: res[0].hourly, wxHourly: res[1].hourly, wxDaily: daily };
+      var wxPast = res[3];
+      if (wxPast && !wxPast.precipitation_probability) {
+        // The archive has no precipitation probability; keep the
+        // variable present (null) so the shape stays identical.
+        wxPast = Object.assign({}, wxPast, {
+          precipitation_probability: wxPast.time.map(function () { return null; })
+        });
+      }
+      return {
+        marine: mergeHourly(res[2], res[0].hourly, MARINE_VARS.split(",")),
+        wxHourly: mergeHourly(wxPast, res[1].hourly, WX_VARS.split(",")),
+        wxDaily: daily
+      };
     });
   }
 
@@ -791,13 +860,14 @@
   Promise.all([
     spotData(SPOTS.base),
     spotData(SPOTS.mouth),
-    getJson(marineUrl(SOUTH, dSouthStart, dEnd, "ocean_current_velocity,ocean_current_direction"))
+    getJson(marineUrl(SOUTH, dSouthStart, dEnd, SOUTH_VARS)),
+    soft(getJson(marineUrl(SOUTH, PAST_START, dPastEnd, SOUTH_VARS)))
   ]).then(function (res) {
     if (!res[2] || !res[2].hourly) throw new Error("bad south shape");
     window.__TAIDE_BAKED = {
       fetchedAt: fetchedAtIso(),
       spots: { base: res[0], mouth: res[1] },
-      south: res[2].hourly
+      south: mergeHourly(res[3], res[2].hourly, SOUTH_VARS.split(","))
     };
     startMain();
   }).catch(function () {
