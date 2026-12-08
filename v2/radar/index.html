@@ -29,6 +29,9 @@
   }
   * { box-sizing: border-box; }
   html, body { height: 100%; }
+  /* モバイルブラウザの文字自動拡大（フォントブースティング）を止め、
+     出典フッター等の小さい文字を指定どおりの大きさに保つ */
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   body {
     margin: 0;
     display: flex;
@@ -128,6 +131,24 @@
     font-size: 10px; color: var(--dim);
     display: flex; gap: 16px; flex-wrap: wrap;
   }
+
+  /* 全幅でもスマホ縦幅のレイアウトを維持する（本人の確認 2026-12-09）：
+     コンテンツ全体を最大幅 560px の中央寄せカラムに収め、
+     広い画面では左右に余白が出る形にする。縦積み構成は幅によらず同じ。 */
+  header, #status, #map, .legend, .controls, footer {
+    width: 100%; max-width: 560px; margin-left: auto; margin-right: auto;
+  }
+  /* 地図上の Leaflet アトリビューションも出典フッターと同じ 10px に保つ */
+  .leaflet-control-attribution { font-size: 10px; line-height: 1.4; }
+  /* ホームボタン（ズームボタンの直下。Leaflet 標準コントロールと同じ見た目） */
+  .home-btn {
+    display: block; width: 30px; height: 30px; padding: 0;
+    background: #fff; background-clip: padding-box;
+    border: 2px solid rgba(0, 0, 0, 0.2); border-radius: 4px;
+    color: var(--ink); line-height: 1;
+  }
+  .home-btn:hover { background: #f4f4f4; }
+  .home-btn svg { display: block; margin: 5px auto 0; }
 </style>
 </head>
 <body>
@@ -224,6 +245,26 @@
     attribution: "国土地理院",
     maxZoom: 18
   }).addTo(map);
+
+  // ホームボタン：ズームや移動のあと、タップ1つで初期表示（CENTER／INIT_ZOOM）へ戻る
+  var HomeControl = L.Control.extend({
+    options: { position: "topleft" },
+    onAdd: function () {
+      var btn = L.DomUtil.create("button", "home-btn");
+      btn.type = "button";
+      btn.title = "初期表示に戻る";
+      btn.setAttribute("aria-label", "初期表示に戻る");
+      btn.innerHTML = '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 3l9 8h-3v9h-4v-6h-4v6H6v-9H3z" fill="currentColor"/></svg>';
+      L.DomEvent.disableClickPropagation(btn);
+      L.DomEvent.on(btn, "click", function (e) {
+        L.DomEvent.stop(e);
+        setPlaying(false);
+        map.setView(CENTER, INIT_ZOOM);
+      });
+      return btn;
+    }
+  });
+  map.addControl(new HomeControl());
 
   function tileUrl(f) {
     return TILE_BASE + "/" + f.basetime + "/none/" + f.validtime + "/surf/hrpns/{z}/{x}/{y}.png";
