@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>雨雲レーダー | TIDEREAD</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@500;600&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -75,11 +75,11 @@
   }
   h1 .en { font-family: var(--font-num); font-size: 10.5px; letter-spacing: 0.18em; color: var(--dim); margin-left: 8px; font-weight: 700; }
   .clock { margin-left: auto; text-align: right; min-width: 0; }
-  .clock .when { font-size: 20px; font-weight: 700; }
+  .clock .when { font-size: 28px; font-weight: 900; letter-spacing: 0.02em; line-height: 1.2; }
   .clock .kind {
-    display: inline-block; margin-left: 8px; padding: 1px 8px;
-    border-radius: 999px; font-size: 12px; font-weight: 700; vertical-align: 2px;
-    border: 1px solid var(--line); color: var(--line-deep);
+    display: inline-block; margin-left: 10px; padding: 3px 13px;
+    border-radius: 999px; font-size: 16px; font-weight: 900; vertical-align: 5px;
+    border: 2px solid var(--line); color: var(--line-deep);
   }
   .clock .kind.fcst { border-color: var(--gold); color: var(--gold); }
 
@@ -93,7 +93,7 @@
   #status.show { display: block; }
   #status.err { background: #fbeae8; color: #8c2b1f; }
 
-  #map { flex: 1 1 auto; min-height: 240px; background: var(--surface-2); }
+  #map { flex: 1 1 auto; min-height: 240px; background: var(--surface-2); touch-action: none; }
   .leaflet-container { font-family: var(--font-sans); }
 
   .controls {
@@ -117,11 +117,11 @@
   .opacity-wrap .reg { white-space: nowrap; }
 
   .legend {
-    display: flex; align-items: center; gap: 4px; flex-wrap: wrap;
-    padding: 6px 16px 0; font-size: 11px; color: var(--ink-2);
+    display: flex; align-items: center; gap: 6px 12px; flex-wrap: wrap;
+    padding: 9px 16px 2px; font-size: 15px; font-weight: 500; line-height: 1.5; color: var(--ink-2);
   }
-  .legend .sw { display: inline-block; width: 14px; height: 9px; border: 1px solid rgba(16,34,45,0.25); vertical-align: -1px; margin-right: 2px; }
-  .legend .unit { color: var(--dim); margin-right: 6px; }
+  .legend .sw { display: inline-block; width: 28px; height: 17px; border: 1px solid rgba(16,34,45,0.35); border-radius: 2px; vertical-align: -3px; margin-right: 5px; }
+  .legend .unit { color: var(--dim); margin-right: 2px; font-weight: 700; }
 
   footer {
     padding: 6px 16px 10px;
@@ -211,7 +211,15 @@
     statusEl.className = "show" + (isErr ? " err" : "");
   }
 
-  var map = L.map("map", { zoomControl: true }).setView(CENTER, INIT_ZOOM);
+  var map = L.map("map", {
+    zoomControl: true,      // ＋／−ボタン
+    scrollWheelZoom: true,  // ホイール
+    doubleClickZoom: true,  // ダブルクリック／ダブルタップ
+    touchZoom: true,        // ピンチ
+    dragging: true,
+    minZoom: 5,
+    maxZoom: 16
+  }).setView(CENTER, INIT_ZOOM);
   L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png", {
     attribution: "国土地理院",
     maxZoom: 18
