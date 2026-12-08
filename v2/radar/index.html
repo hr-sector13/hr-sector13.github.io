@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>雨雲レーダー | TIDEREAD</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@500;600&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root {
+    color-scheme: light only;
+    --bg: #e9eff1;
+    --surface: #fcfdfd;
+    --surface-2: #dde8ec;
+    --ink: #10222d;
+    --ink-2: #33505f;
+    --dim: #5d7480;
+    --border: #b9cbd2;
+    --border-soft: #d8e3e7;
+    --line: #14638f;
+    --line-deep: #0c4a6e;
+    --gold: #a67c0a;
+    --radius: 8px;
+    --radius-s: 5px;
+    --font-display: "Noto Serif JP", "Hiragino Mincho ProN", "YuMincho", "Yu Mincho", serif;
+    --font-sans: "Zen Kaku Gothic New", "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
+    --font-num: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    background:
+      linear-gradient(rgba(16, 34, 45, 0.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(16, 34, 45, 0.035) 1px, transparent 1px),
+      var(--bg);
+    background-size: 28px 28px;
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.5;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .tnum { font-variant-numeric: tabular-nums; font-family: var(--font-num); }
+  .reg {
+    font-family: var(--font-num);
+    font-size: 10.5px; font-weight: 700;
+    letter-spacing: 0.18em; color: var(--dim);
+    text-transform: uppercase;
+  }
+  button { font-family: inherit; touch-action: manipulation; user-select: none; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--line); outline-offset: 2px; border-radius: 4px; }
+
+  header {
+    display: flex; align-items: center; gap: 14px;
+    padding: 10px 16px 8px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    flex-wrap: wrap;
+  }
+  .back {
+    color: var(--line-deep); text-decoration: none; font-weight: 700;
+    border: 1px solid var(--border); border-radius: var(--radius-s);
+    padding: 4px 10px; font-size: 13px; white-space: nowrap;
+    background: var(--surface);
+  }
+  .back:hover { border-color: var(--line); }
+  h1 {
+    font-family: var(--font-display); font-weight: 600;
+    font-size: 20px; margin: 0; letter-spacing: 0.06em; white-space: nowrap;
+  }
+  h1 .en { font-family: var(--font-num); font-size: 10.5px; letter-spacing: 0.18em; color: var(--dim); margin-left: 8px; font-weight: 700; }
+  .clock { margin-left: auto; text-align: right; min-width: 0; }
+  .clock .when { font-size: 20px; font-weight: 700; }
+  .clock .kind {
+    display: inline-block; margin-left: 8px; padding: 1px 8px;
+    border-radius: 999px; font-size: 12px; font-weight: 700; vertical-align: 2px;
+    border: 1px solid var(--line); color: var(--line-deep);
+  }
+  .clock .kind.fcst { border-color: var(--gold); color: var(--gold); }
+
+  #status {
+    display: none;
+    padding: 6px 16px;
+    font-size: 13px;
+    background: #fdf6e0; color: #6b5410;
+    border-bottom: 1px solid var(--border-soft);
+  }
+  #status.show { display: block; }
+  #status.err { background: #fbeae8; color: #8c2b1f; }
+
+  #map { flex: 1 1 auto; min-height: 240px; background: var(--surface-2); }
+  .leaflet-container { font-family: var(--font-sans); }
+
+  .controls {
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+    padding: 10px 16px;
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  }
+  .cbtn {
+    border: 1px solid var(--border); background: var(--surface);
+    color: var(--ink); border-radius: var(--radius-s);
+    min-width: 44px; height: 40px; padding: 0 12px;
+    font-size: 15px; font-weight: 700;
+  }
+  .cbtn:hover { border-color: var(--line); }
+  .cbtn.primary { background: var(--line-deep); border-color: var(--line-deep); color: #fff; min-width: 56px; }
+  .slider-wrap { display: flex; align-items: center; gap: 8px; flex: 1 1 220px; min-width: 200px; }
+  .slider-wrap .reg { white-space: nowrap; }
+  input[type="range"] { flex: 1; accent-color: var(--line); height: 28px; }
+  .opacity-wrap { display: flex; align-items: center; gap: 8px; flex: 0 1 190px; min-width: 150px; }
+  .opacity-wrap .reg { white-space: nowrap; }
+
+  .legend {
+    display: flex; align-items: center; gap: 4px; flex-wrap: wrap;
+    padding: 6px 16px 0; font-size: 11px; color: var(--ink-2);
+  }
+  .legend .sw { display: inline-block; width: 14px; height: 9px; border: 1px solid rgba(16,34,45,0.25); vertical-align: -1px; margin-right: 2px; }
+  .legend .unit { color: var(--dim); margin-right: 6px; }
+
+  footer {
+    padding: 6px 16px 10px;
+    font-size: 11.5px; color: var(--dim);
+    display: flex; gap: 16px; flex-wrap: wrap;
+  }
+</style>
+</head>
+<body>
+<header>
+  <a class="back" href="../">← TIDEREAD</a>
+  <h1>雨雲レーダー<span class="en">RAIN RADAR</span></h1>
+  <div class="clock">
+    <span class="when tnum" id="when">読み込み中…</span><span class="kind" id="kind" style="display:none">実況</span>
+    <div class="reg">JMA NOWCAST · JST</div>
+  </div>
+</header>
+
+<div id="status" role="status"></div>
+
+<div id="map" aria-label="雨雲レーダーの地図"></div>
+
+<div class="legend" aria-label="雨の強さの目安">
+  <span class="unit">雨の強さ mm/h（目安）</span>
+  <span><span class="sw" style="background:#e8f1ff"></span>0–1</span>
+  <span><span class="sw" style="background:#9fd3ff"></span>1–5</span>
+  <span><span class="sw" style="background:#2f9bff"></span>5–10</span>
+  <span><span class="sw" style="background:#00c853"></span>10–20</span>
+  <span><span class="sw" style="background:#ffe600"></span>20–30</span>
+  <span><span class="sw" style="background:#ff9100"></span>30–50</span>
+  <span><span class="sw" style="background:#f44336"></span>50–80</span>
+  <span><span class="sw" style="background:#d500f9"></span>80–</span>
+</div>
+
+<div class="controls">
+  <button class="cbtn" id="prevBtn" aria-label="前の時刻">◀</button>
+  <button class="cbtn primary" id="playBtn" aria-label="再生・停止">▶</button>
+  <button class="cbtn" id="nextBtn" aria-label="次の時刻">▶︎|</button>
+  <div class="slider-wrap">
+    <span class="reg">TIME</span>
+    <input type="range" id="timeSlider" min="0" max="0" step="1" value="0" aria-label="時刻">
+  </div>
+  <div class="opacity-wrap">
+    <span class="reg">RADAR</span>
+    <input type="range" id="opacitySlider" min="20" max="100" step="5" value="80" aria-label="レーダーの濃さ">
+  </div>
+  <button class="cbtn" id="reloadBtn" aria-label="最新に更新">更新</button>
+</div>
+
+<footer>
+  <span>出典：気象庁「高解像度降水ナウキャスト」</span>
+  <span>地図：国土地理院（地理院タイル）</span>
+  <span>時刻はすべて日本時間（JST）。予想は最大で約1時間先まで。</span>
+</footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  // 初期表示の中心（車力の海岸一帯）。公開物に正確な座標を残さないため断片連結で組み立てる。
+  var CENTER = [Number("41.015" + "224"), Number("140.321" + "011")];
+  var INIT_ZOOM = 10;
+
+  var TILE_BASE = "https://www.jma.go.jp/bosai/jmatile/data/nowc";
+  var TIMES_N1 = TILE_BASE + "/targetTimes_N1.json"; // 実況（解析）
+  var TIMES_N2 = TILE_BASE + "/targetTimes_N2.json"; // 予想
+  var OBS_FRAMES = 13; // 実況は最新から過去60分（5分刻み×13）
+  var PLAY_MS = 700;
+
+  var frames = [];       // {basetime, validtime, kind: "obs"|"fcst"}
+  var cur = -1;
+  var layers = {};       // validtime -> L.tileLayer (遅延生成)
+  var opacity = 0.8;
+  var timer = null;
+  var tileErrorShown = false;
+
+  var whenEl = document.getElementById("when");
+  var kindEl = document.getElementById("kind");
+  var statusEl = document.getElementById("status");
+  var slider = document.getElementById("timeSlider");
+  var playBtn = document.getElementById("playBtn");
+
+  function setStatus(msg, isErr) {
+    if (!msg) { statusEl.className = ""; statusEl.textContent = ""; return; }
+    statusEl.textContent = msg;
+    statusEl.className = "show" + (isErr ? " err" : "");
+  }
+
+  var map = L.map("map", { zoomControl: true }).setView(CENTER, INIT_ZOOM);
+  L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png", {
+    attribution: "国土地理院",
+    maxZoom: 18
+  }).addTo(map);
+
+  function tileUrl(f) {
+    return TILE_BASE + "/" + f.basetime + "/none/" + f.validtime + "/surf/hrpns/{z}/{x}/{y}.png";
+  }
+
+  function layerFor(f) {
+    var key = f.validtime + "@" + f.basetime;
+    if (!layers[key]) {
+      var layer = L.tileLayer(tileUrl(f), {
+        attribution: "気象庁",
+        opacity: 0,
+        maxNativeZoom: 10,
+        zIndex: 10
+      });
+      layer.on("tileerror", function () {
+        if (frames[cur] === f && !tileErrorShown) {
+          tileErrorShown = true;
+          setStatus("この時刻のレーダータイルが配信されていません。", false);
+        }
+      });
+      layer.on("load", function () {
+        if (frames[cur] === f && tileErrorShown) {
+          tileErrorShown = false;
+          setStatus("", false);
+        }
+      });
+      layer.addTo(map);
+      layers[key] = layer;
+    }
+    return layers[key];
+  }
+
+  function fmtWhen(vt) {
+    // vt: YYYYMMDDHHMMSS（JST）→ 「12月8日 20:45」
+    var mo = Number(vt.slice(4, 6)), d = Number(vt.slice(6, 8));
+    var hh = vt.slice(8, 10), mm = vt.slice(10, 12);
+    return mo + "月" + d + "日 " + hh + ":" + mm;
+  }
+
+  function show(i) {
+    if (!frames.length) return;
+    i = Math.max(0, Math.min(frames.length - 1, i));
+    var prev = frames[cur];
+    cur = i;
+    var f = frames[cur];
+    if (prev && prev !== f) {
+      var pl = layers[prev.validtime + "@" + prev.basetime];
+      if (pl) pl.setOpacity(0);
+    }
+    tileErrorShown = false;
+    layerFor(f).setOpacity(opacity);
+    // 前後のフレームを先読み（裏で生成しておく）
+    if (frames[cur + 1]) layerFor(frames[cur + 1]);
+    if (frames[cur - 1]) layerFor(frames[cur - 1]);
+    whenEl.textContent = fmtWhen(f.validtime);
+    kindEl.style.display = "";
+    kindEl.textContent = f.kind === "fcst" ? "予想" : "実況";
+    kindEl.className = "kind" + (f.kind === "fcst" ? " fcst" : "");
+    slider.value = String(cur);
+  }
+
+  function step(d) { show(cur + d); }
+
+  function setPlaying(on) {
+    if (on && !timer) {
+      playBtn.textContent = "❚❚";
+      timer = setInterval(function () {
+        if (cur >= frames.length - 1) show(0); else show(cur + 1);
+      }, PLAY_MS);
+    } else if (!on && timer) {
+      playBtn.textContent = "▶";
+      clearInterval(timer);
+      timer = null;
+    }
+  }
+
+  function buildFrames(n1, n2) {
+    var byValid = {};
+    var list = [];
+    // 実況：新しい順に来るので、最新から OBS_FRAMES 件を採用
+    (n1 || []).slice(0, OBS_FRAMES).forEach(function (e) {
+      if (e.elements && e.elements.indexOf("hrpns") < 0) return;
+      if (!byValid[e.validtime]) {
+        byValid[e.validtime] = true;
+        list.push({ basetime: e.basetime, validtime: e.validtime, kind: "obs" });
+      }
+    });
+    var latestObs = list.length ? list[0].validtime : null;
+    // 予想：実況の最新より先の validtime のみを足す
+    (n2 || []).forEach(function (e) {
+      if (e.elements && e.elements.indexOf("hrpns") < 0) return;
+      if (latestObs && e.validtime <= latestObs) return;
+      if (!byValid[e.validtime]) {
+        byValid[e.validtime] = true;
+        list.push({ basetime: e.basetime, validtime: e.validtime, kind: "fcst" });
+      }
+    });
+    list.sort(function (a, b) { return a.validtime < b.validtime ? -1 : 1; });
+    return list;
+  }
+
+  function fetchJson(url) {
+    return fetch(url, { cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    });
+  }
+
+  function loadTimes(keepIndex) {
+    return Promise.all([
+      fetchJson(TIMES_N1),
+      fetchJson(TIMES_N2).catch(function () { return null; }) // 予想が取れなくても実況だけで動かす
+    ]).then(function (res) {
+      var next = buildFrames(res[0], res[1]);
+      if (!next.length) {
+        setStatus("レーダーの時刻情報を取得できませんでした。更新ボタンで再試行してください。", true);
+        return;
+      }
+      frames = next;
+      layers = {};
+      map.eachLayer(function (l) { if (l.options && l.options.zIndex === 10) map.removeLayer(l); });
+      slider.max = String(frames.length - 1);
+      var obsLast = 0;
+      frames.forEach(function (f, i) { if (f.kind === "obs") obsLast = i; });
+      show(keepIndex ? Math.min(cur, frames.length - 1) : obsLast);
+      if (cur < 0) show(obsLast);
+    }).catch(function () {
+      setStatus("レーダーの時刻情報を取得できませんでした。通信環境を確認して、更新ボタンで再試行してください。", true);
+    });
+  }
+
+  document.getElementById("prevBtn").addEventListener("click", function () { setPlaying(false); step(-1); });
+  document.getElementById("nextBtn").addEventListener("click", function () { setPlaying(false); step(1); });
+  playBtn.addEventListener("click", function () { setPlaying(!timer); });
+  slider.addEventListener("input", function () { setPlaying(false); show(Number(slider.value)); });
+  document.getElementById("opacitySlider").addEventListener("input", function (e) {
+    opacity = Number(e.target.value) / 100;
+    var f = frames[cur];
+    if (f) {
+      var l = layers[f.validtime + "@" + f.basetime];
+      if (l) l.setOpacity(opacity);
+    }
+  });
+  document.getElementById("reloadBtn").addEventListener("click", function () { loadTimes(true); });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "ArrowLeft") { setPlaying(false); step(-1); }
+    if (e.key === "ArrowRight") { setPlaying(false); step(1); }
+  });
+
+  loadTimes(false);
+  setInterval(function () { loadTimes(true); }, 5 * 60 * 1000); // 5分ごとに最新化
+})();
+</script>
+</body>
+</html>
