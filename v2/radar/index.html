@@ -133,11 +133,13 @@
     display: flex; gap: 16px; flex-wrap: wrap;
   }
 
-  /* 全幅でもスマホ縦幅のレイアウトを維持する（本人の確認 2026-12-09）：
-     コンテンツ全体を最大幅 560px の中央寄せカラムに収め、
-     広い画面では左右に余白が出る形にする。縦積み構成は幅によらず同じ。 */
-  header, #status, .map-wrap, .legend, .controls, footer {
-    width: 100%; max-width: 560px; margin-left: auto; margin-right: auto;
+  /* レスポンシブな出し分け（§35：§31の「全幅560pxカラム」統一を取りやめ）：
+     スマホ幅ではコンテンツを最大幅 560px の中央寄せカラムに収めた縦積み構成を維持し、
+     PC幅では横幅いっぱいに広げ、ヘッダー・凡例・操作部が1行に収まる従来形に戻す。 */
+  @media (max-width: 700px) {
+    header, #status, .map-wrap, .legend, .controls, footer {
+      width: 100%; max-width: 560px; margin-left: auto; margin-right: auto;
+    }
   }
   /* 地図上の Leaflet アトリビューションも出典フッターと同じ 10px に保つ */
   .leaflet-control-attribution { font-size: 10px; line-height: 1.4; }
@@ -200,9 +202,9 @@
 </div>
 
 <footer>
-  <span>出典：気象庁「高解像度降水ナウキャスト」</span>
+  <span>出典：気象庁「高解像度降水ナウキャスト」「降水短時間予報」「降水15時間予報」</span>
   <span>地図：国土地理院（地理院タイル）</span>
-  <span>時刻はすべて日本時間（JST）。予想は最大で約1時間先まで。</span>
+  <span>時刻はすべて日本時間（JST）。予想は最大で約15時間先まで。</span>
 </footer>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -220,7 +222,14 @@
   var OBS_FRAMES = 13; // 実況は最新から過去60分（5分刻み×13）
   var PLAY_MS = 700;
 
-  var frames = [];       // {basetime, validtime, kind: "obs"|"fcst"}
+  // 降水短時間予報（+6時間まで）・降水15時間予報（+15時間まで）のタイル。
+  // 気象庁「今後の雨」（kaikotan）と同じ jmatile の rasrf データを使う。
+  // 最新 basetime の予想セットは member="immed"（即時版）で配信され、タイルも即時出る。
+  // 古い basetime のセットは member="none" で残る。
+  var RASRF_BASE = "https://www.jma.go.jp/bosai/jmatile/data/rasrf";
+  var TIMES_RASRF = RASRF_BASE + "/targetTimes.json";
+
+  var frames = [];       // {basetime, validtime, kind: "obs"|"fcst", src: "hrpns"|"rasrf", member}
   var cur = -1;
   var layers = {};       // validtime -> L.tileLayer (遅延生成)
   var opacity = 0.8;
@@ -262,11 +271,16 @@
   });
 
   function tileUrl(f) {
+    if (f.src === "rasrf") {
+      return RASRF_BASE + "/" + f.basetime + "/" + (f.member || "none") + "/" + f.validtime + "/surf/rasrf/{z}/{x}/{y}.png";
+    }
     return TILE_BASE + "/" + f.basetime + "/none/" + f.validtime + "/surf/hrpns/{z}/{x}/{y}.png";
   }
 
+  function layerKey(f) { return f.src + ":" + f.validtime + "@" + f.basetime + "/" + (f.member || "none"); }
+
   function layerFor(f) {
-    var key = f.validtime + "@" + f.basetime;
+    var key = layerKey(f);
     if (!layers[key]) {
       var layer = L.tileLayer(tileUrl(f), {
         attribution: "気象庁",
@@ -292,11 +306,22 @@
     return layers[key];
   }
 
+  // targetTimes の basetime/validtime は UTC。表示は JST に変換する。
+  // （タイルURLには従来どおり UTC の生文字列を使う）
+  function parseUtc(vt) {
+    return Date.UTC(
+      Number(vt.slice(0, 4)), Number(vt.slice(4, 6)) - 1, Number(vt.slice(6, 8)),
+      Number(vt.slice(8, 10)), Number(vt.slice(10, 12)), Number(vt.slice(12, 14)) || 0
+    );
+  }
+
+  function pad2(n) { return (n < 10 ? "0" : "") + n; }
+
   function fmtWhen(vt) {
-    // vt: YYYYMMDDHHMMSS（JST）→ 「12月8日 20:45」
-    var mo = Number(vt.slice(4, 6)), d = Number(vt.slice(6, 8));
-    var hh = vt.slice(8, 10), mm = vt.slice(10, 12);
-    return mo + "月" + d + "日 " + hh + ":" + mm;
+    // vt: YYYYMMDDHHMMSS（UTC）→ JST で「12月9日 00:10」
+    var d = new Date(parseUtc(vt) + 9 * 60 * 60 * 1000);
+    return (d.getUTCMonth() + 1) + "月" + d.getUTCDate() + "日 " +
+      pad2(d.getUTCHours()) + ":" + pad2(d.getUTCMinutes());
   }
 
   function show(i) {
@@ -306,7 +331,7 @@
     cur = i;
     var f = frames[cur];
     if (prev && prev !== f) {
-      var pl = layers[prev.validtime + "@" + prev.basetime];
+      var pl = layers[layerKey(prev)];
       if (pl) pl.setOpacity(0);
     }
     tileErrorShown = false;
@@ -336,7 +361,7 @@
     }
   }
 
-  function buildFrames(n1, n2) {
+  function buildFrames(n1, n2, nras) {
     var byValid = {};
     var list = [];
     // 実況：新しい順に来るので、最新から OBS_FRAMES 件を採用
@@ -344,18 +369,42 @@
       if (e.elements && e.elements.indexOf("hrpns") < 0) return;
       if (!byValid[e.validtime]) {
         byValid[e.validtime] = true;
-        list.push({ basetime: e.basetime, validtime: e.validtime, kind: "obs" });
+        list.push({ basetime: e.basetime, validtime: e.validtime, kind: "obs", src: "hrpns" });
       }
     });
     var latestObs = list.length ? list[0].validtime : null;
-    // 予想：実況の最新より先の validtime のみを足す
+    // 予想（高解像度ナウキャスト）：実況の最新より先の validtime のみを足す
+    var fcstEnd = latestObs;
     (n2 || []).forEach(function (e) {
       if (e.elements && e.elements.indexOf("hrpns") < 0) return;
       if (latestObs && e.validtime <= latestObs) return;
       if (!byValid[e.validtime]) {
         byValid[e.validtime] = true;
-        list.push({ basetime: e.basetime, validtime: e.validtime, kind: "fcst" });
+        list.push({ basetime: e.basetime, validtime: e.validtime, kind: "fcst", src: "hrpns" });
+        if (!fcstEnd || e.validtime > fcstEnd) fcstEnd = e.validtime;
       }
+    });
+    // 予想（降水短時間予報・降水15時間予報）：ナウキャスト予想の先を rasrf でつなぐ。
+    // validtime ごとに最も新しい basetime を採用する（気象庁公式ビューアと同じ規則）。
+    // member（最新セットは "immed"、過去セットは "none"）もタイルURLに引き継ぐ。
+    var rasByValid = {};
+    (nras || []).forEach(function (e) {
+      if (!e.elements || e.elements.indexOf("rasrf") < 0) return;
+      if (e.validtime <= e.basetime) return; // 解析フレームは使わない
+      var cur = rasByValid[e.validtime];
+      if (!cur || e.basetime > cur.basetime ||
+          (e.basetime === cur.basetime && e.member === "immed" && cur.member !== "immed")) {
+        rasByValid[e.validtime] = {
+          basetime: e.basetime, validtime: e.validtime, kind: "fcst", src: "rasrf",
+          member: e.member || "none"
+        };
+      }
+    });
+    Object.keys(rasByValid).forEach(function (vt) {
+      if (fcstEnd && vt <= fcstEnd) return;
+      if (byValid[vt]) return;
+      byValid[vt] = true;
+      list.push(rasByValid[vt]);
     });
     list.sort(function (a, b) { return a.validtime < b.validtime ? -1 : 1; });
     return list;
@@ -371,9 +420,10 @@
   function loadTimes(keepIndex) {
     return Promise.all([
       fetchJson(TIMES_N1),
-      fetchJson(TIMES_N2).catch(function () { return null; }) // 予想が取れなくても実況だけで動かす
+      fetchJson(TIMES_N2).catch(function () { return null; }), // 予想が取れなくても実況だけで動かす
+      fetchJson(TIMES_RASRF).catch(function () { return null; }) // 短時間予報が取れなくてもナウキャストだけで動かす
     ]).then(function (res) {
-      var next = buildFrames(res[0], res[1]);
+      var next = buildFrames(res[0], res[1], res[2]);
       if (!next.length) {
         setStatus("レーダーの時刻情報を取得できませんでした。更新ボタンで再試行してください。", true);
         return;
@@ -399,7 +449,7 @@
     opacity = Number(e.target.value) / 100;
     var f = frames[cur];
     if (f) {
-      var l = layers[f.validtime + "@" + f.basetime];
+      var l = layers[layerKey(f)];
       if (l) l.setOpacity(opacity);
     }
   });
