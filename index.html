@@ -506,16 +506,12 @@
       html[data-hatch-size="watch"] .widget-view .w-main, html[data-hatch-size="watch_round"] .widget-view .w-main { justify-content: center; flex-wrap: wrap; }
     </style>
     <style id="layout-patch-2026-12-08">
-      /* ===== 2026-12-08 layout patch (Hiromi's request) =====
-         - Hide the NEXT TIDE block and the tide-curve chart section.
-         - The side column (Extrema etc.) takes the full width instead.
+      /* ===== 2026-12-08 layout patch (Hiromi's request, rev.2) =====
+         - Hide only the NEXT TIDE band (section.primary).
+         - The tide chart (section.chart-card) stays visible.
          - The Sea Conditions panel is moved under the spot tabs by the
            script at the end of body; give it the usual panel spacing. */
       section.primary { display: none !important; }
-      section.chart-card { display: none !important; }
-      .layout > main { display: none !important; }
-      .layout { display: block !important; }
-      .side { position: static !important; }
       section.panel[aria-label="海況パネル"] { margin-top: 12px; }
       @media (min-width: 900px) {
         section.panel[aria-label="海況パネル"] { margin-top: 16px; }
