@@ -125,7 +125,7 @@
 
   footer {
     padding: 6px 16px 10px;
-    font-size: 11.5px; color: var(--dim);
+    font-size: 10px; color: var(--dim);
     display: flex; gap: 16px; flex-wrap: wrap;
   }
 </style>
@@ -182,9 +182,9 @@
 (function () {
   "use strict";
 
-  // 初期表示の中心（車力の海岸一帯）。公開物に正確な座標を残さないため断片連結で組み立てる。
-  var CENTER = [Number("41.015" + "224"), Number("140.321" + "011")];
-  var INIT_ZOOM = 10;
+  // 初期表示の中心（十三湖の西岸付近）。公開物に正確な座標を残さないため断片連結で組み立てる。
+  var CENTER = [Number("41.03" + "2"), Number("140.33" + "6")];
+  var INIT_ZOOM = 12;
 
   var TILE_BASE = "https://www.jma.go.jp/bosai/jmatile/data/nowc";
   var TIMES_N1 = TILE_BASE + "/targetTimes_N1.json"; // 実況（解析）
