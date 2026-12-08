@@ -1118,6 +1118,74 @@
         setInterval(apply, 1000);
       })();
     </script>
+<script id="expect-patch-2026-12-08">
+// Expectation +1 tier patch (2026-12-08, web version only, at Hiromi's request)
+// Raises every displayed probability tier by one step:
+//   chart segments: yellow(#d9a514, やや高) -> orange(#dd7a08, 中), orange -> red(#cf2e1f, 高)
+//   best-timing tags / readout chips: t-low -> t-mid (やや高 -> 中), t-mid -> t-high (中 -> 高)
+// The no-colour bottom tier and season-gated empty days are untouched.
+// Each bumped element is flagged with data-exp-bumped so re-application never bumps twice;
+// fresh renders (date/species change) arrive unflagged and are bumped on the next pass.
+(function () {
+  var LOW = "#d9a514", MID = "#dd7a08", HIGH = "#cf2e1f";
+  function bumpEl(el) {
+    if (!el || el.getAttribute("data-exp-bumped")) return;
+    var cls = el.getAttribute("class") || "";
+    var isTag = /(^|\s)tier-tag(\s|$)/.test(cls);
+    var isChip = /(^|\s)prob-chip(\s|$)/.test(cls);
+    if (!isTag && !isChip) return;
+    var from = null, to = null, fromLabel = null, toLabel = null;
+    if (/(^|\s)t-low(\s|$)/.test(cls)) { from = "t-low"; to = "t-mid"; fromLabel = "やや高"; toLabel = "中"; }
+    else if (/(^|\s)t-mid(\s|$)/.test(cls)) { from = "t-mid"; to = "t-high"; fromLabel = "中"; toLabel = "高"; }
+    else return;
+    el.setAttribute("class", cls.replace(from, to));
+    var txt = el.textContent || "";
+    if (txt.indexOf(fromLabel) >= 0) el.textContent = txt.replace(fromLabel, toLabel);
+    el.setAttribute("data-exp-bumped", "1");
+    // best-list rank number colour sits in a sibling span.b-rank
+    if (isTag && el.parentNode) {
+      var rank = el.parentNode.querySelector ? el.parentNode.querySelector(".b-rank") : null;
+      if (rank && !rank.getAttribute("data-exp-bumped")) {
+        var st = (rank.getAttribute("style") || "").replace(
+          from === "t-low" ? "var(--prob-low)" : "var(--prob-mid)",
+          to === "t-mid" ? "var(--prob-mid)" : "var(--prob-high)");
+        rank.setAttribute("style", st);
+        rank.setAttribute("data-exp-bumped", "1");
+      }
+    }
+  }
+  function apply() {
+    var wrap = document.getElementById("chartWrap");
+    if (wrap) {
+      var paths = wrap.querySelectorAll("path");
+      for (var i = 0; i < paths.length; i++) {
+        var p = paths[i];
+        if (p.getAttribute("data-exp-bumped")) continue;
+        var st = (p.getAttribute("stroke") || "").toLowerCase();
+        if (st === LOW) { p.setAttribute("stroke", MID); p.setAttribute("data-exp-bumped", "1"); }
+        else if (st === MID) { p.setAttribute("stroke", HIGH); p.setAttribute("data-exp-bumped", "1"); }
+      }
+    }
+    var tags = document.querySelectorAll(".tier-tag");
+    for (var j = 0; j < tags.length; j++) bumpEl(tags[j]);
+    var chips = document.querySelectorAll(".prob-chip");
+    for (var k = 0; k < chips.length; k++) bumpEl(chips[k]);
+  }
+  apply();
+  if (window.MutationObserver) {
+    var pending = false;
+    var obs = new MutationObserver(function () {
+      if (pending) return;
+      pending = true;
+      setTimeout(function () { pending = false; apply(); }, 60);
+    });
+    obs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["stroke", "class"] });
+  }
+  setInterval(apply, 1000);
+})();
+
+</script>
+
 
     <script type="text/plain" id="taide-main-src">
 
