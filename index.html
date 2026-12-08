@@ -517,6 +517,17 @@
         section.panel[aria-label="海況パネル"] { margin-top: 16px; }
       }
     </style>
+
+    <style id="dir-patch-2026-12-08-style">
+      /* ===== 2026-12-08 direction patch (Hiromi's request) =====
+         - Swell sub-line becomes one sentence: e.g. "北からの弱いうねり".
+         - Wind / current / swell get a direction arrow pointing the way
+           the air / water / swell travels.
+         - Wind gets a plain-language note: （追い風）/（向かい風）/（横風）. */
+      .dir-arrow { display: inline-block; font-size: 0.72em; margin-right: 0.3em; line-height: 1; }
+      .sw-sub .dir-arrow { font-size: 0.9em; }
+      .wind-note { font-size: 0.48em; margin-left: 0.35em; opacity: 0.78; white-space: nowrap; }
+    </style>
   </head>
   <body>
     <!-- ================= widget ================= -->
@@ -897,6 +908,93 @@
         if (sea && tabs && tabs.parentNode) {
           tabs.parentNode.insertBefore(sea, tabs.nextSibling);
         }
+      })();
+    </script>
+
+    <script id="dir-patch-2026-12-08">
+      // 2026-12-08 direction patch: rewrite the swell sub-line as one
+      // sentence, add travel-direction arrows to swell / wind / current,
+      // and add a （追い風）/（向かい風）/（横風） note to the wind value.
+      // The app re-renders the panel on date/spot changes, so this patch
+      // re-applies whenever its marker spans are missing.
+      (function () {
+        var DIRS = ["北", "北北東", "北東", "東北東", "東", "東南東", "南東", "南南東",
+                    "南", "南南西", "南西", "西南西", "西", "西北西", "北西", "北北西"];
+        var DIR_RE = "(北北東|北北西|東北東|東南東|南南東|南南西|西南西|西北西|北東|南東|南西|北西|北|東|南|西)";
+        function bearingOf(name) {
+          var i = DIRS.indexOf(name);
+          return i < 0 ? null : i * 22.5;
+        }
+        function makeArrow(travelBearing) {
+          var s = document.createElement("span");
+          s.className = "dir-arrow";
+          s.setAttribute("aria-hidden", "true");
+          s.textContent = "▲";
+          s.style.transform = "rotate(" + travelBearing + "deg)";
+          return s;
+        }
+        function isText(n) { return n && (n.nodeType === 3 || n.tagName === "#TEXT"); }
+        function patchSwell() {
+          var sub = document.getElementById("swellSub");
+          if (!sub || sub.querySelector(".dir-arrow")) return;
+          var tag = sub.querySelector(".strength-tag");
+          if (!tag) return;
+          var fromText = "";
+          for (var n = sub.firstChild; n; n = n.nextSibling) {
+            if (isText(n)) fromText += n.textContent;
+          }
+          var m = fromText.match(new RegExp(DIR_RE + "から"));
+          if (!m) return;
+          var strength = tag.textContent.replace(/^強さ\s*/, "").trim();
+          var adj = /い$/.test(strength) ? strength : strength + "の";
+          var b = bearingOf(m[1]);
+          sub.innerHTML = "";
+          if (b !== null) sub.appendChild(makeArrow((b + 180) % 360));
+          var t = document.createElement("span");
+          t.textContent = m[1] + "からの" + adj + "うねり";
+          sub.appendChild(t);
+        }
+        function windNote(fromBearing) {
+          if (fromBearing >= 45 && fromBearing <= 180) return "（追い風）";
+          if (fromBearing > 180 && fromBearing < 337.5) return "（向かい風）";
+          return "（横風）";
+        }
+        function patchMetrics() {
+          var grid = document.getElementById("metricGrid");
+          if (!grid) return;
+          var cards = grid.querySelectorAll(".metric");
+          for (var i = 0; i < cards.length; i++) {
+            var label = cards[i].querySelector(".m-label");
+            var val = cards[i].querySelector(".m-value");
+            if (!label || !val || val.querySelector(".dir-arrow")) continue;
+            var kind = label.textContent.trim();
+            if (kind !== "風" && kind !== "海流") continue;
+            var first = val.firstChild;
+            if (!isText(first)) continue;
+            var vm = first.textContent.match(new RegExp("^\\s*" + DIR_RE));
+            if (!vm) continue;
+            var fb = bearingOf(vm[1]);
+            if (fb === null) continue;
+            var travel = kind === "風" ? (fb + 180) % 360 : fb;
+            val.insertBefore(makeArrow(travel), val.firstChild);
+            if (kind === "風") {
+              var note = document.createElement("span");
+              note.className = "wind-note";
+              note.textContent = windNote(fb);
+              val.appendChild(note);
+            }
+          }
+        }
+        function apply() { patchSwell(); patchMetrics(); }
+        apply();
+        if (typeof MutationObserver !== "undefined") {
+          var panel = document.querySelector('section.panel[aria-label="海況パネル"]');
+          if (panel) {
+            new MutationObserver(function () { apply(); })
+              .observe(panel, { childList: true, subtree: true, characterData: true });
+          }
+        }
+        setInterval(apply, 1000);
       })();
     </script>
     <script type="text/plain" id="taide-main-src">
