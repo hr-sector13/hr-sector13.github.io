@@ -212,8 +212,10 @@
 (function () {
   "use strict";
 
-  // 初期表示の中心（十三湖の西岸付近）。公開物に正確な座標を残さないため断片連結で組み立てる。
-  var CENTER = [Number("41.03" + "2"), Number("140.33" + "6")];
+  // 初期表示の中心（十三湖の湖口〜海岸側）。微調整はこの CENTER の緯度を動かす
+  // （2026-12-09 本人の指示で湖心付近から約0.015°南へ移動）。
+  // 公開物に正確な座標を残さないため断片連結で組み立てる。
+  var CENTER = [Number("41.01" + "7"), Number("140.33" + "6")];
   var INIT_ZOOM = 12;
 
   var TILE_BASE = "https://www.jma.go.jp/bosai/jmatile/data/nowc";
