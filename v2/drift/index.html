@@ -208,6 +208,8 @@ function elevAt(lat, lon) {
   if (r < 0 || r >= D_NLAT || c < 0 || c >= D_NLON) return null;
   return DEPTH[r * D_NLON + c];
 }
+/* 陸判定（ETOPO1 の標高 >= 0 を陸とする。水深スナップショットの範囲外は判定不能＝陸とみなさない） */
+function onLand(lat, lon) { const e = elevAt(lat, lon); return e !== null && e >= 0; }
 /* 格子（0.3°）: 海流は標高400m以上の深内陸点を除いた26地点、風は全30地点 */
 const GLATS = [], GLONS = [];
 for (let i = 0; i < 6; i++) GLATS.push(Math.round((D_LAT0 + i * 0.3) * 10) / 10);
@@ -225,7 +227,7 @@ for (let i = 0; i < 7; i++) for (let j = 0; j < 7; j++)
 const key = (p) => p.lat.toFixed(1) + "," + p.lon.toFixed(1);
 
 /* ================= 状態 ================= */
-const UIKEY = "driftread-ui-v1", CACHEKEY = "driftread-cache-v1:";
+const UIKEY = "driftread-ui-v1", CACHEKEY = "driftread-cache-v2:";   // v2: 陸セルの落下と返却座標の保存を含むため v1 キャッシュは読み替えない
 let uiSaved = {};
 try { uiSaved = JSON.parse(localStorage.getItem(UIKEY) || "{}"); } catch (e) { uiSaved = {}; }
 const state = {
@@ -329,7 +331,13 @@ async function fetchCurrents(date, onProgress) {
     const m = matchPoints(items, chunk);
     for (const p of chunk) {
       const it = m[key(p)];
-      if (it && it.hourly) acc[key(p)] = series25(it.hourly.ocean_current_velocity, it.hourly.ocean_current_direction, false);
+      /* 元実装（スペース版）の復元: API が返したセル座標が陸なら取り込まない。
+         沿岸の要求点は海セルへスナップされた返却値が使われるため、要求点自体は陸でも落とさない */
+      if (it && it.hourly && !onLand(it.latitude, it.longitude)) {
+        const s = series25(it.hourly.ocean_current_velocity, it.hourly.ocean_current_direction, false);
+        s.rlat = it.latitude; s.rlon = it.longitude;   // 描画位置は要求点でなく返却セル座標
+        acc[key(p)] = s;
+      }
       done++;
       if (onProgress) onProgress(done, CUR_POINTS.length);
     }
@@ -374,10 +382,12 @@ async function fetchWaves(date) {
   for (const p of WAVE_POINTS) {
     const it = m[key(p)];
     if (!it || !it.hourly) continue;
+    if (onLand(it.latitude, it.longitude)) continue;   // 陸セルは取り込まない（海流と同じ元実装の落下）
     const wv = series25(it.hourly.wave_height, it.hourly.wave_direction, true);
     const sw = series25(it.hourly.swell_wave_height, it.hourly.swell_wave_direction, true);
     out[key(p)] = { u: wv.u, v: wv.v, h: scal25(it.hourly.wave_height), per: scal25(it.hourly.wave_period),
-                   su: sw.u, sv: sw.v, sh: scal25(it.hourly.swell_wave_height), sper: scal25(it.hourly.swell_wave_period) };
+                   su: sw.u, sv: sw.v, sh: scal25(it.hourly.swell_wave_height), sper: scal25(it.hourly.swell_wave_period),
+                   rlat: it.latitude, rlon: it.longitude };
   }
   dd.waves = out; dd.waveState = "done";
   cacheSave(date, "waves", out);
@@ -554,6 +564,13 @@ function drawContours() {
   }
   ctx.stroke(); ctx.restore();
 }
+/* 矢印の描画位置: 保存された返却セル座標（無い旧データでは要求点にフォールバック）。
+   陸判定もここで揃え、取り込み側で落ちなかった旧キャッシュ由来の陸セルを描画側でも落とす */
+function cellPos(s, p) {
+  const lat = s && s.rlat != null ? s.rlat : p.lat;
+  const lon = s && s.rlon != null ? s.rlon : p.lon;
+  return { lat, lon, land: onLand(lat, lon) };
+}
 function draw() {
   if (!W || !ctx) return;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -569,9 +586,15 @@ function draw() {
   const dd = dayData(state.date), t = state.t;
   if (state.view === "cur") {
     if (state.layer !== "wind" && dd.cur) {
+      const drawn = new Set();
       for (const p of CUR_POINTS) {
         const s = dd.cur[key(p)]; if (!s) continue;
-        const sm = sampleUV(s, t); const [x, y] = xy(p.lat, p.lon);
+        const cp = cellPos(s, p);
+        if (cp.land) continue;   // 陸上のセルは描かない
+        const dk = cp.lat.toFixed(3) + "," + cp.lon.toFixed(3);
+        if (drawn.has(dk)) continue;   // 同一セルへの重ね描き防止（元実装の buildDrawCells 相当）
+        drawn.add(dk);
+        const sm = sampleUV(s, t); const [x, y] = xy(cp.lat, cp.lon);
         if (!sm) { dot(x, y); continue; }
         const sp = Math.hypot(sm.u, sm.v);
         if (sp < 0.07) dot(x, y);
@@ -582,10 +605,16 @@ function draw() {
     if (state.layer === "wind") drawWindArrows();
   } else {
     if (state.layer !== "wind" && dd.waves) {
+      const drawn = new Set();
       for (const p of WAVE_POINTS) {
         const s = dd.waves[key(p)]; if (!s) continue;
+        const cp = cellPos(s, p);
+        if (cp.land) continue;   // 陸上のセルは描かない
+        const dk = cp.lat.toFixed(3) + "," + cp.lon.toFixed(3);
+        if (drawn.has(dk)) continue;
         const h = sample1(s.h, t), sm = sampleUV(s, t); if (h === null || !sm) continue;
-        const [x, y] = xy(p.lat, p.lon);
+        drawn.add(dk);
+        const [x, y] = xy(cp.lat, cp.lon);
         arrow(x, y, vecToDir(sm.u, sm.v), 15 + Math.min(h, 3) / 3 * 32, rampColor(WAVE_RAMP, h), 4.6);
         const sh = sample1(s.sh, t), ssm = sampleUV({ u: s.su, v: s.sv }, t);
         if (sh !== null && ssm && sh > 0.05) arrow(x, y, vecToDir(ssm.u, ssm.v), 11 + Math.min(sh, 3) / 3 * 26, "rgba(205,232,242,.8)", 1.5);
@@ -692,13 +721,22 @@ function buildLegend() {
   h += '<div class="src">水深: ETOPO1 (NOAA)</div>';
   document.getElementById("legend").innerHTML = h;
 }
-const HOME_CELL = CUR_POINTS.reduce((a, b) => ((a.lat - HOME.lat) ** 2 + (a.lon - HOME.lon) ** 2) < ((b.lat - HOME.lat) ** 2 + (b.lon - HOME.lon) ** 2) ? a : b);
-const HOME_WAVE = WAVE_POINTS.reduce((a, b) => ((a.lat - HOME.lat) ** 2 + (a.lon - HOME.lon) ** 2) < ((b.lat - HOME.lat) ** 2 + (b.lon - HOME.lon) ** 2) ? a : b);
+/* ホーム地点の系列: データが残っている最寄り格子点（陸で落ちた点は飛ばす。元実装の homeCell 相当） */
+function homeSeries(map, pts) {
+  if (!map) return null;
+  let best = null, bd = Infinity;
+  for (const p of pts) {
+    const s = map[key(p)]; if (!s) continue;
+    const d = (p.lat - HOME.lat) ** 2 + (p.lon - HOME.lon) ** 2;
+    if (d < bd) { bd = d; best = s; }
+  }
+  return best;
+}
 function drawStrip() {
   const c = document.getElementById("stripCv"); if (!c) return;
   const dd0 = dayData(state.date);
-  const cs0 = dd0.cur && dd0.cur[key(HOME_CELL)];
-  const ws0 = dd0.waves && dd0.waves[key(HOME_WAVE)];
+  const cs0 = homeSeries(dd0.cur, CUR_POINTS);
+  const ws0 = homeSeries(dd0.waves, WAVE_POINTS);
   const csN = cs0 ? sampleUV(cs0, state.t) : null;
   const spN = csN ? Math.hypot(csN.u, csN.v) : null;
   const hN = ws0 ? sample1(ws0.h, state.t) : null;
@@ -710,8 +748,8 @@ function drawStrip() {
   if (c.width !== Math.round(wpx * DPR) || c.height !== Math.round(hpx * DPR)) { c.width = wpx * DPR; c.height = hpx * DPR; }
   g.setTransform(DPR, 0, 0, DPR, 0, 0); g.clearRect(0, 0, wpx, hpx);
   const dd = dayData(state.date);
-  const cs = dd.cur && dd.cur[key(HOME_CELL)];
-  const ws = dd.waves && dd.waves[key(HOME_WAVE)];
+  const cs = homeSeries(dd.cur, CUR_POINTS);
+  const ws = homeSeries(dd.waves, WAVE_POINTS);
   const rows = [
     { vals: cs ? cs.u.map((u, i) => (u === null || cs.v[i] === null) ? null : Math.hypot(u, cs.v[i])) : null, color: "#35e0a0", min: 0.6 },
     { vals: ws ? ws.h : null, color: "#7cc7e8", min: 0.5 },
