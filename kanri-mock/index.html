@@ -221,6 +221,32 @@ body.playing nav.tabbar{display:none}
 .sheet p{line-height:1.9;font-size:15px}
 .sheet .row{display:flex;gap:10px;margin-top:18px}
 .sheet .row .btn{flex:1}
+.btn-bad-solid{background:#b3402e;border-color:#b3402e;color:#fff}
+.btn-bad-solid:disabled{opacity:.32}
+/* ロック画面風の数字確認（誤タップ防止） */
+.pin-sheet{text-align:center}
+.pin-sheet p{text-align:left;margin:0}
+.pin-code{font-weight:900;font-variant-numeric:tabular-nums;letter-spacing:.14em;color:var(--gold-deep)}
+.pin-dots{display:flex;justify-content:center;gap:18px;margin:20px 0 8px}
+.pin-dot{width:15px;height:15px;border-radius:50%;border:2px solid var(--dim);background:transparent;transition:background .12s,border-color .12s,transform .12s}
+.pin-dot.on{background:var(--text);border-color:var(--text);transform:scale(1.08)}
+.pin-dots.shake{animation:pin-shake .38s ease}
+@keyframes pin-shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-9px)}40%{transform:translateX(8px)}60%{transform:translateX(-6px)}80%{transform:translateX(4px)}}
+.pin-status{min-height:22px;margin:0 0 14px;font-size:13px;line-height:1.5;font-weight:700;color:var(--dim);text-align:center}
+.pin-status.ng{color:var(--bad)}
+.pin-status.ok{color:var(--good)}
+.pin-pad{display:grid;grid-template-columns:repeat(3,60px);gap:12px;justify-content:center;margin:0 auto}
+.pin-key{width:60px;height:60px;border-radius:50%;border:1px solid var(--border);background:var(--surface2);
+  font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;display:flex;align-items:center;justify-content:center;
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.pin-key:active{background:var(--cream-deep);transform:scale(.96)}
+.pin-key.back{font-size:20px;color:var(--dim)}
+.pin-sheet .row{margin-top:20px}
+/* 消去の入口はテーマ切替から離し、目立たせない */
+.reset-entry-wrap{margin-top:56px;padding-top:20px;border-top:1px solid var(--border);text-align:center}
+.reset-entry{font-size:13px;color:var(--dim);text-decoration:underline;text-underline-offset:4px;
+  padding:10px 14px;min-height:44px}
+.reset-entry:hover,.reset-entry:focus-visible{color:var(--bad)}
 .fig-overlay{position:fixed;inset:0;z-index:60;background:#ffffff;display:flex;flex-direction:column}
 .fig-tools{display:flex;align-items:center;gap:8px;padding:10px 14px;color:var(--navy);border-bottom:2px solid var(--gold);flex-wrap:wrap}
 .fig-tools b{flex:1 1 160px;font-size:15px;line-height:1.45;min-width:0}
@@ -503,6 +529,8 @@ html[data-theme="dark"] .seg button.on{background:var(--gold);color:#0b2d39;bord
 html[data-theme="dark"] .cell.ans{background:var(--gold);color:#0b2d39;border-color:var(--gold)}
 html[data-theme="dark"] .cal .day.lv3{background:#e9dcbd;color:#0b2d39}
 html[data-theme="dark"] .overlay{background:rgba(2,12,18,.62)}
+html[data-theme="dark"] .btn-bad-solid{background:#ffa08c;border-color:#ffa08c;color:#3d130c}
+html[data-theme="dark"] .pin-key:active{background:var(--navy2)}
 html[data-theme="dark"] .fig-overlay{background:var(--bg)}
 html[data-theme="dark"] .fig-tools{color:var(--text)}
 html[data-theme="dark"] .fig-tools button{background:var(--surface)}
@@ -1039,6 +1067,9 @@ if(window.matchMedia){
    ブラウザの戻る／進むとアプリ内の戻るのどちらでも、
    前に見ていた画面・スクロール位置・押した項目の場所へ戻る。 */
 let modalState=null;
+let pinInput="", pinMsg="", pinBusy=false, pinSession=0;
+const PIN_CODE="1234";
+function clearPin(){ pinInput=""; pinMsg=""; pinBusy=false; pinSession++; }
 let navStack=[], navIndex=-1, navSeq=0, navHistoryOk=false;
 let restoringNav=false, preClickSnapshot=null, lastClickedAnchor=null;
 let suppressScrollCapture=false, navBackPending=false, navEpoch=0;
@@ -1238,7 +1269,7 @@ function isInvalidEntry(entry){
   const s=entry.state;
   if(s.epoch!=null&&s.epoch<navEpoch
     &&(s.view.name==="practice"||s.view.name==="exam"||s.view.name==="result"
-      ||(s.modal&&s.modal.type==="sheet"))) return true;
+      ||(s.modal&&(s.modal.type==="sheet"||s.modal.type==="pin")))) return true;
   if(s.view.name==="practice"&&s.practiceSessionId
     &&finishedPracticeSessions.has(s.practiceSessionId)) return true;
   if(s.view.name==="exam"&&s.examSessionId
@@ -1247,6 +1278,7 @@ function isInvalidEntry(entry){
 }
 function restoreEntry(idx){
   const entry=navStack[idx]; if(!entry) return;
+  clearPin();
   const liveExamElapsed=(exam&&entry.state.exam&&exam.sessionId
     &&exam.sessionId===entry.state.exam.sessionId)?examElapsed():null;
   navIndex=idx; navBackPending=false; restoringNav=true;
@@ -1865,8 +1897,8 @@ function renderStats(){
   h+='</div>';
   h+='<div class="sec-title"><h2>表示とデータ</h2></div><div class="card">'
     +themeSwitchHtml()
-    +'<p class="note" style="margin-top:12px">回答・進捗・カードの期限はこの端末のブラウザに保存されます。端末やブラウザを変えると引き継がれません。</p>'
-    +'<button type="button" class="btn btn-bad-line" style="margin-top:10px" data-act="reset-confirm">学習データをすべて消す</button></div>';
+    +'<p class="note" style="margin-top:12px">回答・進捗・カードの期限はこの端末のブラウザに保存されます。端末やブラウザを変えると引き継がれません。</p></div>';
+  h+='<div class="reset-entry-wrap"><button type="button" class="reset-entry" data-act="reset-confirm">学習データをすべて消す</button></div>';
   h+='<div style="height:30px"></div></main>';
   $app.innerHTML=h;
 }
@@ -1879,7 +1911,66 @@ function showSheet(title, bodyHtml, buttons){
   renderModal();
   pushModalEntry();
 }
-function closeModal(){ modalState=null; $modal.innerHTML=""; }
+function closeModal(){ clearPin(); modalState=null; $modal.innerHTML=""; }
+/* 取り消せない操作の確認：ロック画面風に1234を入力し、最後にボタンを押して初めて実行する */
+function openPinConfirm(purpose){
+  let title,body,actionLabel;
+  if(purpose==="exam-discard"){
+    if(!store.exam) return;
+    title="本番モードの続きを破棄しますか？";
+    body=esc(store.exam.title)+"（回答済み "+Object.keys(store.exam.answers).length+"/"+store.exam.nums.length
+      +"問）の続きが消えます。元に戻せません。破棄するには <span class=\"pin-code\">1234</span> と入力してください。";
+    actionLabel="破棄する";
+  }else{
+    title="学習データを消しますか？";
+    body="回答・進捗・カードの期限・勉強カレンダーがすべて消えます。元に戻せません。消すには <span class=\"pin-code\">1234</span> と入力してください。";
+    actionLabel="すべて消す";
+  }
+  clearPin();
+  modalState={type:"pin",purpose,title,body,actionLabel,sheetScrollTop:0};
+  renderModal();
+  pushModalEntry();
+  const sheet=$modal.querySelector(".sheet");
+  if(sheet){ try{ sheet.focus({preventScroll:true}); }catch(e){} }
+}
+function updatePinUi(shake){
+  const dots=$modal.querySelectorAll(".pin-dot");
+  dots.forEach((d,i)=>d.classList.toggle("on",i<pinInput.length));
+  const status=$modal.querySelector(".pin-status");
+  if(status){
+    status.textContent=pinMsg||("4桁中"+pinInput.length+"桁入力済み");
+    status.className="pin-status"+(pinInput===PIN_CODE?" ok":pinMsg?" ng":"");
+  }
+  const fin=$modal.querySelector(".pin-final");
+  if(fin) fin.disabled=pinInput!==PIN_CODE;
+  if(shake){
+    const wrap=$modal.querySelector(".pin-dots");
+    if(wrap){ wrap.classList.remove("shake"); void wrap.offsetWidth; wrap.classList.add("shake"); }
+  }
+}
+function pinKey(n){
+  if(!modalState||modalState.type!=="pin"||pinBusy||pinInput.length>=4) return;
+  pinInput+=n; pinMsg="";
+  if(pinInput.length<4){ updatePinUi(false); return; }
+  if(pinInput===PIN_CODE){
+    pinMsg="「"+modalState.actionLabel+"」を押すと実行します。";
+    updatePinUi(false); return;
+  }
+  pinMsg="数字が違います。もう一度入力してください。";
+  pinBusy=true;
+  updatePinUi(true);
+  const session=pinSession;
+  setTimeout(()=>{
+    if(session!==pinSession||!modalState||modalState.type!=="pin") return;
+    pinInput=""; pinBusy=false;
+    updatePinUi(false);
+  },480);
+}
+function pinBack(){
+  if(!modalState||modalState.type!=="pin"||pinBusy||!pinInput.length) return;
+  pinInput=pinInput.slice(0,-1); pinMsg="";
+  updatePinUi(false);
+}
 let figScale=1, figAnim=null;
 function openSvgOverlay(svgHtml,title,captionHtml,num){
   modalState={type:"figure",svgHtml,title,captionHtml,num:num||null,
@@ -1902,6 +1993,23 @@ function renderModal(){
       +'<button type="button" class="btn btn-navy" data-act="practice-one" data-num="'+q.num+'">この問題を解く</button></div>'
       +'</div></div>';
     enhanceContent($modal);
+    return;
+  }
+  if(m.type==="pin"){
+    const keys=["1","2","3","4","5","6","7","8","9","","0","back"];
+    $modal.innerHTML='<div class="overlay" data-act="close-bg"><div class="sheet pin-sheet" role="dialog" aria-modal="true" aria-label="'+esc(m.title)+'" tabindex="-1">'
+      +'<h3 class="mincho">'+esc(m.title)+'</h3><p>'+m.body+'</p>'
+      +'<div class="pin-dots" aria-hidden="true">'
+      +[0,1,2,3].map(i=>'<span class="pin-dot'+(i<pinInput.length?" on":"")+'"></span>').join("")+'</div>'
+      +'<p class="pin-status" role="status" aria-live="polite">4桁中'+pinInput.length+'桁入力済み</p>'
+      +'<div class="pin-pad">'
+      +keys.map(k=>k===""?'<span aria-hidden="true"></span>'
+        :k==="back"?'<button type="button" class="pin-key back" data-act="pin-back" aria-label="1文字消す">⌫</button>'
+        :'<button type="button" class="pin-key" data-act="pin-key" data-n="'+k+'" aria-label="'+k+'">'+k+'</button>').join("")
+      +'</div>'
+      +'<div class="row"><button type="button" class="btn btn-line" data-act="close">やめる</button>'
+      +'<button type="button" class="btn btn-bad-solid pin-final" data-act="pin-do" '+(pinInput===PIN_CODE?"":"disabled")+'>'+esc(m.actionLabel)+'</button></div>'
+      +'</div></div>';
     return;
   }
   if(m.type==="sheet"){
@@ -2044,7 +2152,7 @@ document.addEventListener("click",ev=>{
   lastClickedAnchor=describeAnchor(el);
   preClickSnapshot=makeSnapshot(lastClickedAnchor);
   queueMicrotask(()=>{ preClickSnapshot=null; lastClickedAnchor=null; });
-  const sheetOpen=!!(modalState&&modalState.type==="sheet");
+  const sheetOpen=!!(modalState&&(modalState.type==="sheet"||modalState.type==="pin"));
   const sheetOpts=sheetOpen?{replace:true}:undefined;
   switch(act){
     case "theme": setThemeChoice(el.dataset.themeChoice); syncCurrentEntry(); break;
@@ -2079,9 +2187,7 @@ document.addEventListener("click",ev=>{
     case "exam-new-pm": closeModal(); startExam("pm",sheetOpts); break;
     case "exam-new-all": closeModal(); startExam("all",sheetOpts); break;
     case "exam-resume": closeModal(); resumeExam(sheetOpts); break;
-    case "exam-discard":
-      if(store.exam&&store.exam.sessionId) invalidExamSessions.add(store.exam.sessionId);
-      store.exam=null; save(); renderHome(); syncCurrentEntry(); break;
+    case "exam-discard": openPinConfirm("exam-discard"); break;
     case "exam-exit":
       persistExam(); stopExamTimer();
       navigateBack(()=>{ exam=null; go({name:"home"},{replace:true}); });
@@ -2177,15 +2283,22 @@ document.addEventListener("click",ev=>{
     case "cal-move": { const [y,m]=calCursor.split("-").map(Number);
       const d=new Date(y,m-1+Number(el.dataset.d),1);
       calCursor=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"); renderStats(); syncCurrentEntry(); break; }
-    case "reset-confirm": showSheet("学習データを消しますか？",
-      "回答・進捗・カードの期限・勉強カレンダーがすべて消えます。元に戻せません。",
-      [{label:"やめる",act:"close"},{label:"すべて消す",act:"reset-do",cls:"btn-bad-line"}]); break;
-    case "reset-do":
-      navEpoch++;
-      store={v:1,q:{},cards:{},sessions:[],days:{},exam:null}; save();
-      practice=null; exam=null; cardState.deck=null; closeModal();
-      go({name:"home"},sheetOpts||{replace:true});
-      break;
+    case "reset-confirm": openPinConfirm("reset"); break;
+    case "pin-key": pinKey(el.dataset.n); break;
+    case "pin-back": pinBack(); break;
+    case "pin-do": {
+      if(!modalState||modalState.type!=="pin"||pinInput!==PIN_CODE) break;
+      if(modalState.purpose==="exam-discard"){
+        if(store.exam&&store.exam.sessionId) invalidExamSessions.add(store.exam.sessionId);
+        store.exam=null; save(); closeModal(); renderHome();
+        replaceCurrentEntry(window.scrollY,null);
+      }else{
+        navEpoch++;
+        store={v:1,q:{},cards:{},sessions:[],days:{},exam:null}; save();
+        practice=null; exam=null; cardState.deck=null; closeModal();
+        go({name:"home"},sheetOpts||{replace:true});
+      }
+      break; }
     case "close":
     case "close-bg":
       navigateBack(()=>{ closeModal(); syncCurrentEntry(); });
@@ -2195,6 +2308,10 @@ document.addEventListener("click",ev=>{
 document.addEventListener("keydown",ev=>{
   if(ev.key==="Escape"&&modalState)
     navigateBack(()=>{ closeModal(); syncCurrentEntry(); });
+  else if(modalState&&modalState.type==="pin"){
+    if(/^[0-9]$/.test(ev.key)) pinKey(ev.key);
+    else if(ev.key==="Backspace"){ ev.preventDefault(); pinBack(); }
+  }
 });
 applyTheme();
 initNavigation();
