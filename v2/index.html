@@ -46,7 +46,7 @@
         --surface-2: #dde8ec;
         --ink: #10222d;
         --ink-2: #33505f;
-        --dim: #5d7480;
+        --dim: #4d6470;
         --border: #b9cbd2;
         --border-soft: #d8e3e7;
         --line: #14638f;
@@ -67,7 +67,7 @@
            ハードコード値そのもので、見た目は変わらない */
         --grid-line: rgba(16, 34, 45, 0.035);
         --on-ink: #f2f7f9;
-        --on-ink-dim: #b8ccd4;
+        --on-ink-dim: #c2d5dd;
         --gold-tint: rgba(166, 124, 10, 0.07);
         /* 危険アラート帯（Web版のみ）の意味色。信号色の淡い地＋
            両テーマで 4.5:1 以上を確保した濃い文字色 */
@@ -95,7 +95,7 @@
         --surface-2: #1d3644;
         --ink: #ecf4f7;
         --ink-2: #c2d9e2;
-        --dim: #97b0bd;
+        --dim: #a5becb;
         --border: #35586b;
         --border-soft: #23404f;
         --line: #5cabda;
@@ -114,7 +114,7 @@
         --sel-ring: #ecf4f7;
         --grid-line: rgba(190, 220, 235, 0.045);
         --on-ink: #0c1a23;
-        --on-ink-dim: #3d5a68;
+        --on-ink-dim: #324e5c;
         --gold-tint: rgba(232, 205, 119, 0.10);
         --alert-danger-bg: rgba(236, 95, 71, 0.17);
         --alert-danger-ink: #ff9d8f;
@@ -155,7 +155,7 @@
         min-height: 100dvh;
         display: flex;
         flex-direction: column;
-        padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+        padding: calc(14px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) calc(88px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
         /* §37: PCでは余白がもったいないため最大幅を 1280px → 1600px に拡張 */
         max-width: 1600px;
         margin: 0 auto;
@@ -174,7 +174,7 @@
         border-bottom: 1px solid var(--border);
         padding-bottom: 12px; margin-bottom: 12px;
       }
-      .brand-lockup { min-width: 0; }
+      .brand-lockup { flex: 1 1 0; min-width: 0; }
       .brand-lockup .b-kana {
         font-family: var(--font-display);
         font-size: 12.5px; font-weight: 600;
@@ -193,7 +193,7 @@
       body.sea-only #speciesNote, body.sea-only #probNotice,
       body.sea-only .r-prob-row, body.sea-only .prob-acc,
       body.sea-only .best-panel, body.sea-only .prob-only { display: none; }
-      .brand-side { display: flex; flex-direction: column; align-items: flex-end; flex: none; }
+      .brand-side { display: flex; flex-direction: column; align-items: flex-end; flex: none; min-width: 0; max-width: 100%; }
       .brand-ig {
         font-family: var(--font-num); font-size: 10.5px; font-weight: 700;
         letter-spacing: 0.08em; color: var(--dim); text-decoration: none;
@@ -238,12 +238,12 @@
 
       /* ---- date head ---- */
       .date-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-      .date-main { flex: 1 1 auto; min-width: 0; }
+      .date-main { flex: 1 1 auto; min-width: 0; max-width: 100%; }
       /* 日付見出しの行：左に見出し、右に要約チップの時刻ステッパー
          （2026-12-09 本人希望：テーマ切替の下・日付行の右の空きに配置） */
       .date-toprow { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; width: 100%; }
-      .date-titles { min-width: 0; }
-      .head-tools { display: flex; align-items: center; gap: 8px; flex: none; }
+      .date-titles { min-width: 0; max-width: 100%; }
+      .head-tools { display: flex; align-items: center; gap: 8px; flex: none; flex-wrap: wrap; max-width: 100%; }
       @media (max-width: 599px) {
       }
       /* 切り取りカードの生成ボタン：ステッパーと並ぶ静かな計器ボタン */
@@ -299,17 +299,23 @@
         letter-spacing: 0.04em;
         line-height: 1.3;
         margin: 2px 0 0;
+        overflow-wrap: break-word;
       }
       .date-title .dow { font-size: 0.72em; color: var(--ink-2); margin-left: 0.35em; }
       .date-meta { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; width: 100%; min-width: 0; }
       /* チップの行割り当ては構造で固定する（1行目＝地点／潮まわり／
          波／周期／風、2行目＝うねり／水温／日の出・日の入り）。
          行内は折り返さず、うねりは常に2行目の先頭に来る */
-      .chip-row { display: flex; gap: 4px; align-items: center; flex-wrap: nowrap; min-width: 0; max-width: 100%; }
+      .chip-row {
+        display: flex; gap: 4px; align-items: center; flex-wrap: nowrap;
+        min-width: 0; max-width: 100%; overflow-x: auto; scrollbar-width: none;
+      }
+      .chip-row::-webkit-scrollbar { display: none; }
       /* チップの横 padding と列 gap は、時刻チップを段の外（日付見出し
          右のステッパー）へ移したため（2026-12-09）、圧縮前の自然な
          余白に戻した（padding 5px、gap 4px。数字の 13px は不変） */
       .chip {
+        flex-shrink: 0;
         font-size: 13px; font-weight: 700; line-height: 1;
         padding: 7px 5px; border: 1px solid var(--border); border-radius: 3px;
         background: var(--surface); color: var(--ink-2); white-space: nowrap;
@@ -360,7 +366,7 @@
       }
       .spot-btn > * { transition: opacity 110ms ease-out; }
       .spot-btn + .spot-btn { border-left: 1px solid var(--border); }
-      .spot-btn .s-name { font-size: 16.5px; font-weight: 700; line-height: 1.25; white-space: nowrap; }
+      .spot-btn .s-name { font-size: 16.5px; font-weight: 700; line-height: 1.25; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
       .spot-btn .s-reg {
         display: block; max-width: 100%;
         font-family: var(--font-num); font-size: 9.5px; line-height: 1.25;
@@ -376,7 +382,7 @@
          2026-12-09 本人の希望。要約チップ段には付けない） */
       .spot-btn .s-line {
         display: inline-flex; align-items: center; justify-content: center; gap: 5px;
-        min-height: 21px; max-width: 100%;
+        min-height: 21px; min-width: 0; max-width: 100%;
       }
       .s-tag, .sea-only-tag {
         font-size: 9.5px; font-weight: 700; letter-spacing: 0.08em; line-height: 1.5;
@@ -384,6 +390,7 @@
         white-space: nowrap;
       }
       .spot-btn .s-tag {
+        flex-shrink: 0;
         font-size: 8.5px; font-weight: 500; letter-spacing: 0.04em; line-height: 1.15;
         padding: 2px 4px; border-radius: 2px;
         color: var(--dim); border-color: var(--border);
@@ -416,6 +423,12 @@
         .spot-btn .s-tag { font-size: 8px; padding: 1.5px 3.5px; letter-spacing: 0.03em; }
         .spot-btn .s-reg { font-size: 8px; letter-spacing: 0.03em; }
       }
+      .spot-note {
+        margin: 5px 0 0; padding: 0 2px;
+        font-size: 11px; line-height: 1.4; letter-spacing: 0.02em;
+        color: var(--dim);
+      }
+      .spot-note + .radar-btn { margin-top: 8px; }
 
       /* ---- rain radar link (Web版のみ・地点切替の直下) ---- */
       .radar-btn {
@@ -442,7 +455,7 @@
         .radar-btn .r-reg { font-size: 8.5px; letter-spacing: 0.06em; }
       }
       /* 「1時間ごとの推移」ジャンプ先：着地時に見出しが上端へ付きすぎないよう余白 */
-      #hourlySection { scroll-margin-top: 12px; }
+      #hourlySection { scroll-margin-top: calc(12px + env(safe-area-inset-top, 0px)); }
 
       /* ---- install app button (Web版のみ・beforeinstallprompt 発火時のみ表示) ---- */
       .install-btn { width: 100%; font: inherit; text-align: left; }
@@ -454,7 +467,7 @@
          表示位置は ui-main.js が transform を直接書き換えて行う。
          戻りのアニメーションはこの transition（160ms）だけに留める。 */
       .ptr-indicator {
-        position: fixed; top: 10px; left: 50%; z-index: 60;
+        position: fixed; top: calc(10px + env(safe-area-inset-top, 0px)); left: 50%; z-index: 60;
         transform: translate(-50%, -72px);
         padding: 5px 14px; white-space: nowrap; pointer-events: none;
         border: 1px solid var(--border); border-radius: 999px;
@@ -503,12 +516,12 @@
         content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; background: var(--gold);
       }
       .primary .p-label { font-size: 13px; font-weight: 700; color: var(--dim); letter-spacing: 0.08em; margin-top: 3px; }
-      .primary .p-main { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+      .primary .p-main { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; min-width: 0; max-width: 100%; }
       .primary .p-type { font-family: var(--font-display); font-size: clamp(1.3rem, 1.1rem + 1vw, 1.7rem); font-weight: 600; }
       .primary .p-time { font-size: clamp(2.1rem, 1.6rem + 2.6vw, 3rem); font-weight: 700; line-height: 1; letter-spacing: 0.01em; }
       .primary .p-height { font-size: clamp(1.15rem, 1rem + 0.8vw, 1.45rem); font-weight: 700; color: var(--line-deep); }
       .primary .p-count { font-size: 15px; font-weight: 700; color: var(--gold-ink); white-space: nowrap; }
-      .primary .p-sub { margin-left: auto; text-align: right; font-size: 14px; color: var(--ink-2); line-height: 1.55; }
+      .primary .p-sub { margin-left: auto; text-align: right; font-size: 14px; color: var(--ink-2); line-height: 1.55; min-width: 0; max-width: 100%; }
       .primary .p-sub b { color: var(--ink); }
       @media (max-width: 599px) {
         .primary .p-sub { margin-left: 0; text-align: left; width: 100%; border-top: 1px solid var(--border-soft); padding-top: 10px; }
@@ -533,7 +546,8 @@
       }
       .chart-card { padding: 13px 12px 10px; }
       .panel { padding: 13px 16px 14px; }
-      .panel-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 9px; }
+      .panel-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 10px; flex-wrap: wrap; margin-bottom: 9px; }
+      .panel-head > *, .chart-head > * { min-width: 0; }
       .panel-head h2, .chart-head h2 { font-family: var(--font-display); font-size: 14.5px; font-weight: 600; letter-spacing: 0.1em; margin: 0; }
       .chart-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 0 4px 8px; flex-wrap: wrap; }
       .chart-head .scope { font-size: 12px; color: var(--dim); }
@@ -551,15 +565,15 @@
         padding: 11px 4px 4px;
         min-height: 64px;
       }
-      .readout .r-row { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+      .readout .r-row { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; min-width: 0; }
       .readout .r-time { font-size: 26px; font-weight: 700; line-height: 1.1; }
       .readout .r-time .r-day { font-size: 13px; font-weight: 700; color: var(--sunset); margin-right: 6px; }
       .readout .r-height { font-size: 19px; font-weight: 700; color: var(--line-deep); }
       .readout .r-height small { font-size: 12px; color: var(--dim); font-weight: 500; margin-left: 4px; }
       .readout .r-flow { font-size: 15px; font-weight: 900; }
       .readout .r-slack { font-size: 12px; font-weight: 700; color: var(--line-deep); background: var(--surface-2); padding: 4px 9px; border-radius: 3px; }
-      .readout .r-next { font-size: 13.5px; color: var(--ink-2); }
-      .readout .r-hint { font-size: 12px; color: var(--dim); margin-top: 6px; }
+      .readout .r-next { font-size: 13.5px; color: var(--ink-2); min-width: 0; overflow-wrap: break-word; }
+      .readout .r-hint { font-size: 12px; color: var(--dim); margin-top: 6px; overflow-wrap: break-word; }
       .pin-flag { font-size: 11px; font-weight: 700; color: var(--gold-ink); letter-spacing: 0.06em; }
 
       /* ---- accordion (§29: 初期は畳んだ状態、開閉状態は保持しない) ---- */
@@ -570,9 +584,9 @@
         cursor: pointer; text-align: left;
         transition: opacity 110ms ease-out, color 120ms ease-out;
       }
-      .acc-head .acc-title { font-family: var(--font-display); font-size: 14.5px; font-weight: 600; letter-spacing: 0.1em; }
-      .acc-head .acc-side { display: flex; align-items: center; gap: 9px; }
-      .acc-head .acc-title-sm { font-size: 12.5px; font-weight: 700; color: var(--ink-2); letter-spacing: 0.05em; }
+      .acc-head .acc-title { font-family: var(--font-display); font-size: 14.5px; font-weight: 600; letter-spacing: 0.1em; min-width: 0; }
+      .acc-head .acc-side { display: flex; align-items: center; gap: 9px; flex: none; }
+      .acc-head .acc-title-sm { font-size: 12.5px; font-weight: 700; color: var(--ink-2); letter-spacing: 0.05em; min-width: 0; }
       .acc-head-note { min-height: 34px; padding: 4px 4px 0; }
       .acc-chev {
         width: 8px; height: 8px; flex: none;
@@ -587,10 +601,10 @@
       }
       .acc-head:active { opacity: 0.78; }
 
-      .note { font-size: 12.5px; color: var(--dim); line-height: 1.75; }
+      .note { font-size: 12.5px; color: var(--dim); line-height: 1.75; overflow-wrap: break-word; }
       .note p { margin: 0 0 6px; }
       .note p:last-child { margin-bottom: 0; }
-      .foot { padding: 16px 2px 24px; font-size: 12px; color: var(--dim); line-height: 1.8; }
+      .foot { padding: 16px 2px 24px; font-size: 12px; color: var(--dim); line-height: 1.8; overflow-wrap: break-word; }
       .foot p { margin: 0; }
 
       /* ---- date stepper ---- */
@@ -625,7 +639,7 @@
         background: color-mix(in srgb, var(--bg) 88%, transparent);
         backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
         border-top: 1px solid var(--border);
-        padding: 10px max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+        padding: 10px max(14px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px));
         display: flex; align-items: center; gap: 8px;
       }
       .datenav-bottom .step-btn {
@@ -636,21 +650,33 @@
       .datenav-bottom .step-btn:disabled { opacity: 0.35; }
       .datenav-bottom .date-input {
         flex: 1; min-width: 0; width: 100%; max-width: 100%; text-align: center;
-        border-color: var(--border);
-        font-family: var(--font-display); font-size: 17px; font-weight: 600;
-        letter-spacing: 0.04em;
+        min-height: 44px; padding: 6px 10px;
+        border-color: var(--border); background: var(--surface); color: var(--ink-2);
+        font-family: var(--font-num); font-variant-numeric: tabular-nums;
+        font-size: 14.5px; font-weight: 700; letter-spacing: 0.03em;
+        cursor: pointer;
+        transition: background 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out;
       }
+      .datenav-bottom .date-input::-webkit-date-and-time-value { text-align: center; }
+      .datenav-bottom .date-input::-webkit-calendar-picker-indicator {
+        opacity: 0.68; cursor: pointer; padding: 2px; margin-left: 4px;
+      }
+      .datenav-bottom .date-input:active { background: var(--surface-2); border-color: var(--line); color: var(--ink); }
       .datenav-bottom .today-btn {
         flex: none;
         border: none; border-radius: 0; background: none; color: var(--ink);
         letter-spacing: 0.14em; padding: 10px 10px;
         box-shadow: inset 0 -2px 0 var(--line);
       }
+      @media (max-width: 385px) {
+        .datenav-bottom { gap: 4px; }
+        .datenav-bottom .step-btn { min-width: 44px; padding: 10px 4px; }
+      }
       @media (hover: hover) and (pointer: fine) {
         .datenav-bottom .step-btn:hover:not(:disabled), .datenav-bottom .today-btn:hover { background: var(--surface-2); }
       }
       .datenav-bottom .step-btn:active:not(:disabled), .datenav-bottom .today-btn:active { background: var(--surface-2); opacity: 0.84; }
-      .bottom-spacer { height: 92px; flex: none; }
+      .bottom-spacer { height: 0; flex: none; }
 
       /* ---- probability species toggle + notice ---- */
       .species-switch {
@@ -663,6 +689,7 @@
         min-width: 0; min-height: 44px; padding: 7px 8px;
         background: none; border: none; cursor: pointer;
         color: var(--ink-2); font-size: 14.5px; font-weight: 700; text-align: center;
+        overflow-wrap: break-word;
         transition: background 120ms ease-out, opacity 110ms ease-out;
       }
       .species-btn + .species-btn { border-left: 1px solid var(--border); }
@@ -684,6 +711,7 @@
         background: var(--surface-2);
         border: none; border-left: 1px solid var(--border);
         justify-content: space-between;
+        overflow-wrap: break-word;
       }
       .species-method:active { opacity: 0.82; }
       .species-method .acc-title-sm { font-size: 13.5px; color: var(--dim); letter-spacing: 0.08em; }
@@ -711,7 +739,7 @@
       .prob-notice .notice-toggle[aria-expanded="true"] .notice-chev { transform: rotate(225deg) translate(-1px, -1px); }
       .prob-notice .notice-detail { display: block; margin-top: 6px; }
       .prob-notice .notice-detail[hidden] { display: none; }
-      .prob-note { font-size: 12.5px; color: var(--dim); line-height: 1.75; margin: 10px 4px 2px; }
+      .prob-note { font-size: 12.5px; color: var(--dim); line-height: 1.75; margin: 10px 4px 2px; overflow-wrap: break-word; }
       .legend .pln { display: inline-block; width: 18px; border-top: 4px solid; vertical-align: middle; margin-right: 5px; border-radius: 2px; }
 
       /* ---- readout probability chips ---- */
@@ -756,7 +784,7 @@
       @media (min-width: 700px) { .best-grid { grid-template-columns: 1fr 1fr; } }
       .best-col h3 { font-size: 14px; font-weight: 900; margin: 6px 0 2px; letter-spacing: 0.04em; }
       .best-col ol { list-style: none; margin: 0; padding: 0; }
-      .best-col li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border-soft); }
+      .best-col li { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 8px 0; border-top: 1px solid var(--border-soft); min-width: 0; }
       .best-col li:first-child { border-top: none; }
       .best-col .b-rank { font-family: var(--font-num); font-size: 19px; font-weight: 700; width: 22px; text-align: center; flex: none; }
       .best-col .b-time { font-size: 18px; font-weight: 700; }
@@ -768,9 +796,11 @@
       .tier-tag.t-low { background: var(--prob-low); color: #241a00; }
       .tier-tag.t-minor { background: var(--prob-minor); color: #1d2a31; }
 
-      .cond-status { font-size: 13px; color: var(--ink-2); margin: 0 0 10px; line-height: 1.6; }
+      .cond-status { font-size: 13px; color: var(--ink-2); margin: 0 0 10px; line-height: 1.65; overflow-wrap: break-word; }
       .cond-status:empty { display: none; }
-      .cond-error { font-size: 14px; color: var(--ink); }
+      .cond-error { font-size: 14px; color: var(--ink); line-height: 1.65; overflow-wrap: break-word; }
+      .cond-error p { margin: 0 0 6px; }
+      .cond-error p:last-child { margin-bottom: 0; }
       .retry-btn {
         min-height: 44px; padding: 8px 18px; margin-top: 8px;
         border: 1px solid var(--border); border-radius: var(--radius-s);
@@ -789,7 +819,7 @@
       .gauge-center .g-value { font-size: 40px; font-weight: 700; line-height: 1; font-family: var(--font-num); font-variant-numeric: tabular-nums; }
       .gauge-center .g-value small { font-size: 16px; color: var(--dim); font-weight: 500; margin-left: 2px; }
       .gauge-center .g-cap { font-size: 10.5px; color: var(--dim); margin-top: 5px; }
-      .swell-box { flex: 1; min-width: 180px; }
+      .swell-box { flex: 1; min-width: 180px; max-width: 100%; overflow-wrap: break-word; }
       .swell-box .sw-main { font-size: clamp(1.4rem, 1.2rem + 1vw, 1.8rem); font-weight: 700; line-height: 1.3; }
       .swell-box .sw-main .x { color: var(--dim); font-weight: 500; margin: 0 4px; }
       .swell-box .sw-sub { font-size: 14.5px; margin-top: 4px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -801,30 +831,36 @@
       @media (min-width: 1000px) { .metric-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
       .metric { min-width: 0; border: 1px solid var(--border-soft); border-radius: var(--radius-s); padding: 10px 12px 11px; background: var(--surface); }
       @media (max-width: 385px) { .metric { padding: 9px 10px 10px; } }
-      .metric .m-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+      .metric .m-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 2px 6px; min-width: 0; }
       .metric .m-label { font-size: 12.5px; font-weight: 700; color: var(--ink-2); }
-      .metric .m-value { font-size: 21px; font-weight: 700; margin-top: 3px; line-height: 1.25; font-variant-numeric: tabular-nums; }
+      .metric .m-value { font-size: 21px; font-weight: 700; margin-top: 3px; line-height: 1.25; font-variant-numeric: tabular-nums; overflow-wrap: break-word; }
       .metric .m-value small { font-size: 12px; color: var(--dim); font-weight: 500; margin-left: 3px; }
-      .metric .m-sub { font-size: 12.5px; color: var(--ink-2); margin-top: 2px; }
-      .metric .m-details { margin-top: 7px; border-top: 1px solid var(--border-soft); padding-top: 6px; font-size: 12px; color: var(--dim); line-height: 1.55; font-variant-numeric: tabular-nums; }
+      .metric .m-sub { font-size: 12.5px; color: var(--ink-2); margin-top: 2px; overflow-wrap: break-word; }
+      .metric .m-details { margin-top: 7px; border-top: 1px solid var(--border-soft); padding-top: 6px; font-size: 12px; color: var(--dim); line-height: 1.55; font-variant-numeric: tabular-nums; overflow-wrap: break-word; }
       /* ---- tide card in the sea-conditions grid (§29) ---- */
       .metric .m-tides { margin-top: 4px; }
-      .metric .m-tide { display: flex; align-items: center; gap: 7px; padding: 3.5px 0; border-top: 1px solid var(--border-soft); font-variant-numeric: tabular-nums; }
+      .metric .m-tide { display: flex; align-items: center; gap: 7px; padding: 3.5px 0; border-top: 1px solid var(--border-soft); font-variant-numeric: tabular-nums; min-width: 0; }
       .metric .m-tide:first-child { border-top: none; padding-top: 1px; }
       .m-tide .mt-type { font-weight: 900; font-size: 13.5px; display: flex; align-items: center; gap: 6px; flex: none; }
       .m-tide .mt-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
       .m-tide .mt-dot.high { background: var(--line-deep); }
       .m-tide .mt-dot.low { background: var(--surface); border: 2.5px solid var(--line-deep); width: 6px; height: 6px; }
       .m-tide .mt-time { font-size: 16.5px; font-weight: 700; }
-      .m-tide .mt-h { margin-left: auto; font-size: 14.5px; font-weight: 700; color: var(--line-deep); }
+      .m-tide .mt-h { margin-left: auto; font-size: 14.5px; font-weight: 700; color: var(--line-deep); white-space: nowrap; }
+      @media (max-width: 420px) {
+        .metric .m-tide { gap: 4px; }
+        .m-tide .mt-type { font-size: 12px; gap: 4px; }
+        .m-tide .mt-time { font-size: 14px; }
+        .m-tide .mt-h { font-size: 12.5px; }
+      }
 
       .hourly-list { display: grid; grid-template-columns: 1fr; }
       @media (min-width: 900px) { .hourly-list { grid-template-columns: 1fr 1fr; column-gap: 28px; } }
       /* §37: 広い画面では時間別リストを3列にして横幅を使う */
       @media (min-width: 1400px) { .hourly-list { grid-template-columns: 1fr 1fr 1fr; } }
-      .hour-row { padding: 9px 2px; border-top: 1px solid var(--border-soft); }
+      .hour-row { padding: 9px 2px; border-top: 1px solid var(--border-soft); min-width: 0; }
       .hour-row:first-child { border-top: none; }
-      .hour-row .h-line1 { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+      .hour-row .h-line1 { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; min-width: 0; }
       .hour-row .h-time { font-size: 16.5px; font-weight: 700; width: 52px; flex: none; }
       .hour-row .h-main { font-size: 14.5px; font-weight: 700; }
       .hour-row .h-swell { font-size: 13.5px; color: var(--ink-2); }
@@ -835,16 +871,16 @@
       .hour-row .h-line2 { margin-top: 2px; padding-left: 64px; }
       @media (max-width: 599px) { .hour-row .h-line2 { padding-left: 0; } }
       /* 3行目＝水温・気圧・降水（旧 h-line2） */
-      .hour-row .h-line3 { font-size: 12.5px; color: var(--dim); margin-top: 2px; padding-left: 64px; line-height: 1.6; font-variant-numeric: tabular-nums; }
+      .hour-row .h-line3 { font-size: 12.5px; color: var(--dim); margin-top: 2px; padding-left: 64px; line-height: 1.6; font-variant-numeric: tabular-nums; overflow-wrap: break-word; }
       @media (max-width: 599px) { .hour-row .h-line3 { padding-left: 0; } }
       .hour-row .now-tag { font-size: 10.5px; font-weight: 900; color: var(--gold-ink); letter-spacing: 0.06em; }
-      .cond-note { font-size: 12.5px; color: var(--dim); line-height: 1.75; margin-top: 12px; }
+      .cond-note { font-size: 12.5px; color: var(--dim); line-height: 1.75; margin-top: 12px; overflow-wrap: break-word; }
       .cond-note p { margin: 0 0 6px; }
       .cond-note p:last-child { margin-bottom: 0; }
 
       /* ============ desktop reading ============ */
       @media (min-width: 900px) {
-        .app { padding-top: max(26px, env(safe-area-inset-top)); }
+        .app { padding-top: calc(26px + env(safe-area-inset-top, 0px)); padding-bottom: 0; }
         .datenav-bottom, .bottom-spacer { display: none; }
         .datenav-top { display: flex; align-items: center; gap: 8px; }
         .spot-switch { max-width: 460px; }
@@ -909,7 +945,7 @@
          - Wind gets a plain-language note: （追い風）/（向かい風）/（横風）. */
       .dir-arrow { display: inline-block; font-size: 0.72em; margin-right: 0.3em; line-height: 1; }
       .sw-sub .dir-arrow { font-size: 0.9em; }
-      .wind-note { font-size: 0.48em; margin-left: 0.35em; opacity: 0.78; white-space: nowrap; }
+      .wind-note { font-size: 0.48em; margin-left: 0.35em; opacity: 0.88; white-space: nowrap; }
       .h-note { font-size: 11px; margin-left: 0.2em; }
       .morning-brief { font-size: 15px; font-weight: 600; line-height: 1.65; padding: 10px 12px; margin-bottom: 10px; border: 1px solid var(--border); border-radius: var(--radius-s); background: var(--surface-2); }
       .morning-brief .mb-diff { font-weight: 500; opacity: 0.85; }
@@ -1003,6 +1039,7 @@ section.panel[aria-label="海況パネル"] { margin-top: 10px; }
           <span class="s-line"><span class="s-name">鰺ヶ沢漁港</span><span class="s-tag">海況のみ</span></span><span class="s-reg">STATION F — AJIGASAWA PORT</span>
         </button>
       </div>
+      <p class="spot-note">※「海況のみ」は潮汐グラフ非対応拠点</p>
 <a class="radar-btn hourly-btn" href="#hourlySection"><span class="r-name">1時間ごとの推移</span><span class="r-reg">1H TREND</span><span class="r-arr" aria-hidden="true">↓</span></a>
 <a class="radar-btn" href="./radar/"><span class="r-name">雨雲レーダー</span><span class="r-reg">RAIN RADAR — JMA NOWCAST</span><span class="r-arr" aria-hidden="true">›</span></a>
 <button class="radar-btn install-btn" id="installBtn" type="button" hidden><span class="r-name">アプリとしてインストール</span><span class="r-reg">INSTALL APP</span><span class="r-arr" aria-hidden="true">↓</span></button>
