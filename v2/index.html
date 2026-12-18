@@ -334,41 +334,75 @@
 
       /* ---- spot switch (segmented, peers) ---- */
       .spot-switch {
-        display: grid; grid-template-columns: 1fr 1fr; gap: 0;
+        display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 0;
         margin-top: 14px;
         border: 1px solid var(--border); border-radius: var(--radius);
         background: var(--surface); overflow: hidden;
       }
       .spot-btn {
-        min-height: 52px; padding: 8px 10px 7px;
+        min-width: 0; min-height: 52px; padding: 8px 8px 7px;
         background: none; border: none; cursor: pointer;
         color: var(--ink-2); text-align: center;
-        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
         transition: background 120ms ease-out;
       }
+      .spot-btn > * { transition: opacity 90ms ease-out; }
       .spot-btn + .spot-btn { border-left: 1px solid var(--border); }
-      .spot-btn .s-name { font-size: 16.5px; font-weight: 700; line-height: 1.25; }
-      .spot-btn .s-reg { font-family: var(--font-num); font-size: 9.5px; letter-spacing: 0.2em; color: var(--dim); }
+      .spot-btn .s-name { font-size: 16.5px; font-weight: 700; line-height: 1.25; white-space: nowrap; }
+      .spot-btn .s-reg {
+        display: block; max-width: 100%;
+        font-family: var(--font-num); font-size: 9.5px; line-height: 1.25;
+        letter-spacing: 0.08em; color: var(--dim);
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      }
       .spot-btn[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); box-shadow: inset 0 -3px 0 var(--gold); }
       .spot-btn[aria-pressed="true"] .s-reg { color: var(--on-ink-dim); }
-      .spot-btn:active { transform: scale(0.99); }
       /* §36: 地点ボタン6つ（2列×3行。鰺ヶ沢追加で全幅行は廃止） */
       .spot-btn:nth-child(odd) { border-left: none; }
       .spot-btn:nth-child(n+3) { border-top: 1px solid var(--border); }
       /* 「海況のみ」タグ（地点ボタン内の地点名の隣／海況カードの地点名行。
          2026-12-09 本人の希望。要約チップ段には付けない） */
-      .spot-btn .s-line { display: inline-flex; align-items: center; gap: 6px; }
+      .spot-btn .s-line {
+        display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+        min-height: 21px; max-width: 100%;
+      }
       .s-tag, .sea-only-tag {
         font-size: 9.5px; font-weight: 700; letter-spacing: 0.08em; line-height: 1.5;
         padding: 1px 5px 0; border: 1px solid currentColor; border-radius: 3px;
         white-space: nowrap;
       }
-      .spot-btn .s-tag { color: var(--dim); }
-      .spot-btn[aria-pressed="true"] .s-tag { color: var(--on-ink-dim); }
+      .spot-btn .s-tag {
+        font-size: 8.5px; font-weight: 500; letter-spacing: 0.04em; line-height: 1.15;
+        padding: 2px 4px; border-radius: 2px;
+        color: var(--dim); border-color: var(--border);
+      }
+      .spot-btn[aria-pressed="true"] .s-tag {
+        color: var(--on-ink-dim);
+        border-color: rgba(184, 204, 212, 0.45);
+        border-color: color-mix(in srgb, var(--on-ink-dim) 48%, transparent);
+      }
       .sea-only-tag { color: var(--dim); }
       @media (hover: hover) and (pointer: fine) {
         .spot-btn:hover { background: var(--surface-2); }
         .spot-btn[aria-pressed="true"]:hover { background: var(--ink); }
+      }
+      .spot-btn:active { background: var(--surface-2); }
+      .spot-btn:active > * { opacity: 0.84; }
+      .spot-btn[aria-pressed="true"]:active {
+        background: var(--ink);
+        background: color-mix(in srgb, var(--ink) 90%, var(--on-ink));
+      }
+      .spot-btn[aria-pressed="true"]:active > * { opacity: 0.88; }
+      @media (max-width: 440px) {
+        .spot-btn { padding: 8px 6px 7px; }
+        .spot-btn .s-reg { font-size: 8.5px; letter-spacing: 0.05em; }
+      }
+      @media (max-width: 385px) {
+        .spot-btn { padding: 8px 5px 7px; }
+        .spot-btn .s-line { gap: 4px; }
+        .spot-btn .s-name { font-size: 16px; }
+        .spot-btn .s-tag { font-size: 8px; padding: 1.5px 3.5px; letter-spacing: 0.03em; }
+        .spot-btn .s-reg { font-size: 8px; letter-spacing: 0.03em; }
       }
 
       /* ---- rain radar link (Web版のみ・地点切替の直下) ---- */
@@ -918,10 +952,10 @@ section.panel[aria-label="海況パネル"] { margin-top: 12px; }
 
       <div class="spot-switch" role="group" aria-label="地点の切り替え">
         <button class="spot-btn" id="spotBase" type="button" aria-pressed="true">
-          <span class="s-name">車力漁港</span><span class="s-reg">STATION A — OPEN COAST</span>
+          <span class="s-line"><span class="s-name">車力漁港</span></span><span class="s-reg">STATION A — OPEN COAST</span>
         </button>
         <button class="spot-btn" id="spotMouth" type="button" aria-pressed="false">
-          <span class="s-name">水戸口河口</span><span class="s-reg">STATION B — RIVER MOUTH</span>
+          <span class="s-line"><span class="s-name">水戸口河口</span></span><span class="s-reg">STATION B — RIVER MOUTH</span>
         </button>
         <button class="spot-btn" id="spotKodomari" type="button" aria-pressed="false">
           <span class="s-line"><span class="s-name">小泊漁港</span><span class="s-tag">海況のみ</span></span><span class="s-reg">STATION C — NORTH PORT</span>
