@@ -76,6 +76,19 @@
         --alert-caution-bg: rgba(221, 122, 8, 0.13);
         --alert-caution-ink: #8a4c02;
         --night: rgba(16, 34, 45, 0.045);
+        /* 波高ゲージ専用トークン（ライト／ダークで目盛り・弧・数字のコントラストを維持） */
+        --gauge-track: #d9e5ea;
+        --gauge-arc-normal: #14638f;
+        --gauge-arc-mid: #d67608;
+        --gauge-arc-high: #c53425;
+        --gauge-zone-normal: rgba(20, 99, 143, 0.24);
+        --gauge-zone-mid: rgba(214, 118, 8, 0.44);
+        --gauge-zone-high: rgba(197, 52, 37, 0.36);
+        --gauge-tick-major: #3a5665;
+        --gauge-tick-minor: #95acb8;
+        --gauge-tick-num: #3f5a68;
+        --gauge-dot-core: #fcfdfd;
+        --gauge-dot-halo: #fcfdfd;
         --radius: 8px;
         --radius-s: 5px;
         --font-display: "Noto Serif JP", "Hiragino Mincho ProN", "YuMincho", "Yu Mincho", serif;
@@ -121,6 +134,18 @@
         --alert-caution-bg: rgba(224, 127, 12, 0.17);
         --alert-caution-ink: #f5b95e;
         --night: rgba(0, 0, 0, 0.30);
+        --gauge-track: #233f4e;
+        --gauge-arc-normal: #48a9cc;
+        --gauge-arc-mid: #e6922c;
+        --gauge-arc-high: #df5b4a;
+        --gauge-zone-normal: rgba(72, 169, 204, 0.30);
+        --gauge-zone-mid: rgba(230, 146, 44, 0.50);
+        --gauge-zone-high: rgba(223, 91, 74, 0.42);
+        --gauge-tick-major: #9ab9c8;
+        --gauge-tick-minor: #48697a;
+        --gauge-tick-num: #9ebbc9;
+        --gauge-dot-core: #f2f8fa;
+        --gauge-dot-halo: #122631;
       }
       * { box-sizing: border-box; }
       html, body { overscroll-behavior: none; overflow-x: clip; }
@@ -962,10 +987,88 @@
         font-size: 12.5px; color: var(--dim); text-align: center; line-height: 1.6;
       }
       .sea-hero { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
-      .gauge-wrap { position: relative; width: 168px; height: auto; flex: none; margin: 0 auto; }
+      .gauge-wrap { position: relative; width: 184px; height: auto; flex: none; margin: 0 auto; }
       @media (min-width: 700px) { .gauge-wrap { margin: 0; } }
-      .gauge-dial { position: relative; width: 168px; height: 168px; }
-      .gauge-wrap svg { display: block; width: 100%; height: 100%; }
+      .gauge-dial { position: relative; width: 184px; }
+      .gauge-wrap svg { display: block; width: 100%; height: auto; }
+      .gauge-wrap svg.wave-gauge-svg { overflow: visible; }
+      .gauge-wrap svg.wave-gauge-svg text { user-select: none; }
+      .wave-gauge-svg .wg-zone { fill: none; stroke-width: 2.4; stroke-linecap: butt; }
+      .wave-gauge-svg .wg-zone-normal { stroke: var(--gauge-zone-normal); }
+      .wave-gauge-svg .wg-zone-mid { stroke: var(--gauge-zone-mid); }
+      .wave-gauge-svg .wg-zone-high { stroke: var(--gauge-zone-high); }
+      .wave-gauge-svg .wg-tick-major { stroke: var(--gauge-tick-major); stroke-width: 1.65; stroke-linecap: butt; }
+      .wave-gauge-svg .wg-tick-minor { stroke: var(--gauge-tick-minor); stroke-width: 1.05; stroke-linecap: butt; }
+      .wave-gauge-svg .wg-tick-num {
+        font-family: var(--font-num);
+        font-size: 9px;
+        font-weight: 600;
+        fill: var(--gauge-tick-num);
+        text-anchor: middle;
+        dominant-baseline: central;
+        font-variant-numeric: tabular-nums;
+      }
+      .wave-gauge-svg .wg-track {
+        fill: none;
+        stroke: var(--gauge-track);
+        stroke-width: 8.5;
+        stroke-linecap: butt;
+      }
+      .wave-gauge-svg .wg-arc {
+        fill: none;
+        stroke-width: 8.5;
+        stroke-linecap: butt;
+      }
+      .wave-gauge-svg .wg-arc.is-normal { stroke: var(--gauge-arc-normal); }
+      .wave-gauge-svg .wg-arc.is-mid { stroke: var(--gauge-arc-mid); }
+      .wave-gauge-svg .wg-arc.is-high { stroke: var(--gauge-arc-high); }
+      .wave-gauge-svg .wg-marker-halo { fill: var(--gauge-dot-halo); }
+      .wave-gauge-svg .wg-marker-ring.is-normal { fill: var(--gauge-arc-normal); }
+      .wave-gauge-svg .wg-marker-ring.is-mid { fill: var(--gauge-arc-mid); }
+      .wave-gauge-svg .wg-marker-ring.is-high { fill: var(--gauge-arc-high); }
+      .wave-gauge-svg .wg-marker-core { fill: var(--gauge-dot-core); }
+      .wave-gauge-svg .wg-kicker {
+        font-family: var(--font-num);
+        font-size: 9.5px;
+        font-weight: 700;
+        letter-spacing: 0.2em;
+        fill: var(--dim);
+        text-anchor: middle;
+      }
+      .wave-gauge-svg .wg-readout {
+        text-anchor: middle;
+        font-variant-numeric: tabular-nums;
+      }
+      .wave-gauge-svg .wg-num {
+        font-family: var(--font-num);
+        font-size: 34px;
+        font-weight: 700;
+        fill: var(--ink);
+        letter-spacing: -0.02em;
+      }
+      .wave-gauge-svg .wg-num.is-compact { font-size: 29px; }
+      .wave-gauge-svg .wg-unit {
+        font-family: var(--font-sans);
+        font-size: 13.5px;
+        font-weight: 500;
+        fill: var(--dim);
+      }
+      .wave-gauge-svg .wg-time {
+        font-family: var(--font-sans);
+        font-size: 11px;
+        font-weight: 500;
+        fill: var(--ink-2);
+        text-anchor: middle;
+        font-variant-numeric: tabular-nums;
+      }
+      .wave-gauge-svg .wg-scale {
+        font-family: var(--font-sans);
+        font-size: 9.5px;
+        font-weight: 500;
+        letter-spacing: 0.04em;
+        fill: var(--dim);
+        text-anchor: middle;
+      }
       .gauge-scale {
         margin-top: 4px; text-align: center;
         font-size: 10.5px; line-height: 1.25; letter-spacing: 0.04em;
@@ -2192,37 +2295,160 @@ section.panel[aria-label="海況パネル"] { margin-top: 7px; }
     brief.dataset.polished = "1";
   }
 
+  function wgPolar(cx, cy, r, deg) {
+    var rad = (deg * Math.PI) / 180;
+    return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
+  }
+
+  function wgArcPath(cx, cy, r, startDeg, endDeg) {
+    var s = wgPolar(cx, cy, r, startDeg);
+    var e = wgPolar(cx, cy, r, endDeg);
+    var largeArc = (endDeg - startDeg) > 180 ? 1 : 0;
+    return "M " + s.x.toFixed(2) + " " + s.y.toFixed(2) +
+      " A " + r + " " + r + " 0 " + largeArc + " 1 " +
+      e.x.toFixed(2) + " " + e.y.toFixed(2);
+  }
+
+  // Matches existing hourly wave color thresholds in waveHtml():
+  //   val > 1.5 -> high (red), 1.2 <= val <= 1.5 -> mid (amber/orange), val < 1.2 -> normal (navy/teal)
+  function wgZoneOf(val) {
+    if (val > 1.5) return "high";
+    if (val >= 1.2) return "mid";
+    return "normal";
+  }
+
+  function buildMarineWaveGaugeSvg(numText, numVal, timeText, scaleText) {
+    var cx = 100;
+    var cy = 100;
+    var startDeg = 150;   // 8 o'clock (0m)
+    var sweepDeg = 240;   // clockwise across top to 4 o'clock (5m)
+    var endDeg = startDeg + sweepDeg; // 390 deg (= 30 deg)
+    var maxWave = 5;
+    var rArc = 68;
+    var rZone = 85.5;
+    var rLabel = 94.5;
+
+    var deg12 = startDeg + (1.2 / maxWave) * sweepDeg; // 207.6 deg
+    var deg15 = startDeg + (1.5 / maxWave) * sweepDeg; // 222.0 deg
+    var gap = 0.5;
+
+    var parts = [];
+    parts.push('<svg class="wave-gauge-svg" viewBox="0 0 200 176" aria-hidden="true" focusable="false">');
+
+    // Outer subtle threshold zone band (0-1.2m / 1.2-1.5m / >1.5m)
+    parts.push('<g class="wg-zones">');
+    parts.push('<path class="wg-zone wg-zone-normal" d="' + wgArcPath(cx, cy, rZone, startDeg, deg12 - gap) + '"/>');
+    parts.push('<path class="wg-zone wg-zone-mid" d="' + wgArcPath(cx, cy, rZone, deg12 + gap, deg15 - gap) + '"/>');
+    parts.push('<path class="wg-zone wg-zone-high" d="' + wgArcPath(cx, cy, rZone, deg15 + gap, endDeg) + '"/>');
+    parts.push('</g>');
+
+    // Outer scale ticks: 1m major (0-5) + 0.5m minor
+    parts.push('<g class="wg-ticks">');
+    for (var step = 0; step <= 10; step++) {
+      var deg = startDeg + (step / 10) * sweepDeg;
+      var isMajor = (step % 2 === 0);
+      var p1 = wgPolar(cx, cy, isMajor ? 75 : 76, deg);
+      var p2 = wgPolar(cx, cy, isMajor ? 82.5 : 80.5, deg);
+      parts.push(
+        '<line class="' + (isMajor ? 'wg-tick-major' : 'wg-tick-minor') +
+        '" x1="' + p1.x.toFixed(2) + '" y1="' + p1.y.toFixed(2) +
+        '" x2="' + p2.x.toFixed(2) + '" y2="' + p2.y.toFixed(2) + '"/>'
+      );
+      if (isMajor) {
+        var lp = wgPolar(cx, cy, rLabel, deg);
+        parts.push(
+          '<text class="wg-tick-num" x="' + lp.x.toFixed(2) +
+          '" y="' + lp.y.toFixed(2) + '">' + (step / 2) + '</text>'
+        );
+      }
+    }
+    parts.push('</g>');
+
+    // Track arc (full 240 deg)
+    parts.push('<path class="wg-track" d="' + wgArcPath(cx, cy, rArc, startDeg, endDeg) + '"/>');
+
+    // Value arc & tip marker (clamped to 5m on arc; actual value shown at center)
+    var hasVal = typeof numVal === "number" && isFinite(numVal);
+    if (hasVal) {
+      var zone = wgZoneOf(numVal);
+      var clamped = Math.max(0, Math.min(maxWave, numVal));
+      var valDeg = startDeg + (clamped / maxWave) * sweepDeg;
+      if (clamped > 0) {
+        parts.push(
+          '<path class="wg-arc is-' + zone + '" d="' +
+          wgArcPath(cx, cy, rArc, startDeg, valDeg) + '"/>'
+        );
+      }
+      var mp = wgPolar(cx, cy, rArc, valDeg);
+      parts.push('<g class="wg-marker">');
+      parts.push('<circle class="wg-marker-halo" cx="' + mp.x.toFixed(2) + '" cy="' + mp.y.toFixed(2) + '" r="5.6"/>');
+      parts.push('<circle class="wg-marker-ring is-' + zone + '" cx="' + mp.x.toFixed(2) + '" cy="' + mp.y.toFixed(2) + '" r="4.4"/>');
+      parts.push('<circle class="wg-marker-core" cx="' + mp.x.toFixed(2) + '" cy="' + mp.y.toFixed(2) + '" r="1.8"/>');
+      parts.push('</g>');
+    }
+
+    // Center readout: small WAVE label + spacious value with baseline-aligned "m"
+    parts.push('<text class="wg-kicker" x="' + cx + '" y="73">WAVE</text>');
+    var compactCls = numText.length >= 5 ? " is-compact" : "";
+    parts.push(
+      '<text class="wg-readout" x="' + cx + '" y="111">' +
+      '<tspan class="wg-num' + compactCls + '">' + escHtml(numText) + '</tspan>' +
+      (hasVal ? '<tspan class="wg-unit" dx="2">m</tspan>' : '') +
+      '</text>'
+    );
+
+    // Lower open-arch caption area: existing time label + full-scale label
+    if (timeText) {
+      parts.push('<text class="wg-time" x="' + cx + '" y="149">' + escHtml(timeText) + '</text>');
+      parts.push('<text class="wg-scale" x="' + cx + '" y="166">' + escHtml(scaleText) + '</text>');
+    } else {
+      parts.push('<text class="wg-scale" x="' + cx + '" y="157">' + escHtml(scaleText) + '</text>');
+    }
+
+    parts.push('</svg>');
+    return parts.join("");
+  }
+
   function polishSeaConditions() {
     // 0. Morning brief: unify unit spacing with cards and soften awkward mid-word wraps
     polishMorningBrief();
 
-    // 1. Wave gauge: move "フルスケール 5m" out of SVG arc/tick collision into a crisp caption below the dial
+    // 1. Wave gauge: render 240-deg precision marine dial using existing value, time, and thresholds
     var gw = byId("gaugeWrap");
-    if (gw && !gw.querySelector(".gauge-dial")) {
+    if (gw && !gw.querySelector(".wave-gauge-svg")) {
       var svg = gw.querySelector("svg");
       var center = gw.querySelector(".gauge-center");
-      if (svg) {
-        var scaleText = "";
-        var texts = svg.querySelectorAll("text");
-        for (var t = 0; t < texts.length; t++) {
-          var txt = (texts[t].textContent || "").trim();
-          if (txt.indexOf("フルスケール") !== -1) {
-            scaleText = txt;
-            texts[t].remove();
-            break;
+      if (svg || center) {
+        var scaleText = "フルスケール 5m";
+        if (svg) {
+          var texts = svg.querySelectorAll("text");
+          for (var t = 0; t < texts.length; t++) {
+            var txt = (texts[t].textContent || "").trim();
+            if (txt.indexOf("フルスケール") !== -1) {
+              scaleText = txt;
+              break;
+            }
           }
         }
-        var dial = document.createElement("div");
-        dial.className = "gauge-dial";
-        dial.appendChild(svg);
-        if (center) dial.appendChild(center);
-        gw.appendChild(dial);
-        if (scaleText) {
-          var cap = document.createElement("div");
-          cap.className = "gauge-scale";
-          cap.textContent = scaleText;
-          gw.appendChild(cap);
+        var valEl = center ? center.querySelector(".g-value") : null;
+        var capEl = center ? center.querySelector(".g-cap") : null;
+        var numText = "";
+        if (valEl) {
+          for (var vn = 0; vn < valEl.childNodes.length; vn++) {
+            var ch = valEl.childNodes[vn];
+            if (ch.nodeType === 1 && ch.tagName && ch.tagName.toLowerCase() === "small") continue;
+            numText += ch.textContent || "";
+          }
         }
+        numText = numText.trim().replace(/\s*m$/i, "");
+        if (!numText) numText = "—";
+        var numVal = /^-?\d+(?:\.\d+)?$/.test(numText) ? parseFloat(numText) : NaN;
+        var timeText = capEl ? (capEl.textContent || "").trim() : "";
+
+        gw.innerHTML =
+          '<div class="gauge-dial">' +
+          buildMarineWaveGaugeSvg(numText, numVal, timeText, scaleText) +
+          '</div>';
       }
     }
 
