@@ -1,1 +1,32 @@
-{"background_color":"#e9eff1","description":"潮読 — 潮汐・海況の読み出しツール","display":"standalone","icons":[{"purpose":"any","sizes":"192x192","src":"icons/icon-192.png","type":"image/png"},{"purpose":"any","sizes":"512x512","src":"icons/icon-512.png","type":"image/png"},{"purpose":"maskable","sizes":"512x512","src":"icons/icon-maskable-512.png","type":"image/png"}],"lang":"ja","name":"TIDEREAD","scope":"./","short_name":"TIDEREAD","start_url":"./","theme_color":"#e9eff1"}
+{
+  "id": "./",
+  "name": "TIDEREAD",
+  "short_name": "TIDEREAD",
+  "description": "潮読 — 潮汐・海況の読み出しツール",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#e9eff1",
+  "theme_color": "#e9eff1",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

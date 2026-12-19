@@ -21,12 +21,13 @@
  * 達し、1ファイルが全国分で大きいため。オフライン時はアメダス実測の
  * 上書きだけが効かなくなる（モデル値で表示は継続する）。
  *
- * 更新方式：新しい SW が来たら skipWaiting + clients.claim で
- * 速やかに切り替える。キャッシュ名にバージョンを持たせ、旧版の
- * キャッシュは activate で掃除する。利用者の操作は不要。
+ * 更新方式：新しい SW が入っても自動では skipWaiting せず待機させ、
+ * 画面下部の更新バーから利用者操作で SKIP_WAITING メッセージを
+ * 受け取ったときだけ skipWaiting() で安全に切り替える。
+ * キャッシュ名にバージョンを持たせ、旧版のキャッシュは activate で掃除する。
  * sw.js 自体を変更したら VERSION を上げること。
  */
-const VERSION = "v1";
+const VERSION = "v2";
 const SHELL_CACHE = "tideread-shell-" + VERSION;
 const DATA_CACHE = "tideread-data-" + VERSION;
 const KEEP_CACHES = [SHELL_CACHE, DATA_CACHE];
@@ -81,8 +82,13 @@ self.addEventListener("install", (event) => {
         if (res && res.ok) await cache.put(u, res);
       } catch (e) { /* オフライン等では無理に作らない */ }
     }));
-    await self.skipWaiting();
   })());
+});
+
+self.addEventListener("message", (event) => {
+  if (event && event.data && event.data.type === "SKIP_WAITING") {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener("activate", (event) => {

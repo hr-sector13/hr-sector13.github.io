@@ -23,12 +23,14 @@
 <script>(function(){var p="light";try{p=localStorage.getItem("tideread.theme")||"light";}catch(e){}if(p!=="dark"&&p!=="auto")p="light";var d=p==="dark"?"dark":"light";if(p==="auto"){try{var c=JSON.parse(localStorage.getItem("tideread.theme.sun")||"null");if(c&&typeof c.r==="number"&&typeof c.s==="number"){var n=Date.now(),j=new Date(n+32400000),m=j.getUTCMonth()+1,dy=j.getUTCDate(),td=j.getUTCFullYear()+"-"+(m<10?"0":"")+m+"-"+(dy<10?"0":"")+dy;if(c.d===td)d=(n<c.r||n>=c.s)?"dark":"light";}}catch(e){}}document.documentElement.dataset.theme=d;document.documentElement.dataset.themePref=p;})();</script>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#e9eff1" />
-    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" id="metaThemeColor" content="#e9eff1" />
+    <meta name="color-scheme" id="metaColorScheme" content="light" />
+    <script>(function(){var LIGHT="#e9eff1",DARK="#0a1720";function syncThemeMeta(){var isDark=document.documentElement.dataset.theme==="dark";var c=isDark?DARK:LIGHT;var cs=isDark?"dark":"light";var m=document.getElementById("metaThemeColor")||document.querySelector('meta[name="theme-color"]');if(m&&m.getAttribute("content")!==c)m.setAttribute("content",c);var s=document.getElementById("metaColorScheme")||document.querySelector('meta[name="color-scheme"]');if(s&&s.getAttribute("content")!==cs)s.setAttribute("content",cs);}syncThemeMeta();if(typeof MutationObserver==="function"){new MutationObserver(syncThemeMeta).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});}})();</script>
 <link rel="manifest" href="manifest.webmanifest" />
-    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="TIDEREAD" />
     <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
     <title>TIDEREAD</title>
@@ -1484,6 +1486,38 @@ html[data-hatch-view="widget"] .info-modal { display: none; }
     box-shadow: 0 12px 36px rgba(10, 23, 32, 0.28);
     padding: 16px 20px 18px;
   }
+}
+
+/* ===== Service Worker update bar (画面下部の控えめな1行バー) ===== */
+.sw-update-bar {
+  position: fixed; left: 50%; transform: translateX(-50%);
+  bottom: calc(78px + env(safe-area-inset-bottom, 0px));
+  z-index: 70;
+  display: flex; align-items: center; gap: 10px;
+  max-width: calc(100vw - 24px);
+  padding: 7px 10px 7px 14px;
+  border: 1px solid var(--border); border-radius: 999px;
+  background: var(--surface); color: var(--ink);
+  font-size: 12.5px; line-height: 1.3; white-space: nowrap;
+  box-shadow: 0 4px 16px rgba(10, 23, 32, 0.16);
+}
+.sw-update-bar[hidden] { display: none; }
+html[data-hatch-view="widget"] .sw-update-bar { display: none; }
+:root[data-theme="dark"] .sw-update-bar { box-shadow: 0 4px 20px rgba(0, 0, 0, 0.48); }
+.sw-update-bar .sw-update-msg { overflow: hidden; text-overflow: ellipsis; color: var(--ink-2); font-weight: 500; }
+.sw-update-bar .sw-update-btn {
+  flex: none;
+  padding: 4px 12px; min-height: 28px;
+  border: 1px solid var(--line); border-radius: 999px;
+  background: var(--line); color: var(--on-ink);
+  font-size: 12px; font-weight: 700; letter-spacing: 0.04em;
+  cursor: pointer; line-height: 1.2;
+  transition: opacity 120ms ease-out;
+}
+.sw-update-bar .sw-update-btn:active { opacity: 0.82; }
+.sw-update-bar .sw-update-btn:disabled { opacity: 0.6; cursor: default; }
+@media (min-width: 900px) {
+  .sw-update-bar { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
 }
 
 </style>
@@ -3854,6 +3888,88 @@ html[data-hatch-view="widget"] .info-modal { display: none; }
     }
   });
 })();</script>
-<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){});});}</script>
+<div id="swUpdateBar" class="sw-update-bar" role="status" aria-live="polite" hidden><span class="sw-update-msg">新しいバージョンがあります</span><button type="button" id="swUpdateBtn" class="sw-update-btn">更新</button></div>
+<script>(function(){
+  if (!("serviceWorker" in navigator)) return;
+  var bar = document.getElementById("swUpdateBar");
+  var btn = document.getElementById("swUpdateBtn");
+  var registration = null;
+  var waitingWorker = null;
+  var userRequestedUpdate = false;
+  var reloaded = false;
+  var lastCheckAt = 0;
+
+  function showUpdateBar(worker) {
+    if (!worker || !navigator.serviceWorker.controller || !bar || !btn) return;
+    waitingWorker = worker;
+    btn.disabled = false;
+    btn.textContent = "更新";
+    bar.hidden = false;
+  }
+
+  function hideUpdateBar() {
+    waitingWorker = null;
+    if (bar) bar.hidden = true;
+  }
+
+  if (btn) {
+    btn.addEventListener("click", function() {
+      if (userRequestedUpdate) return;
+      var target = (registration && registration.waiting) || waitingWorker;
+      if (!target || target.state === "redundant") {
+        hideUpdateBar();
+        return;
+      }
+      userRequestedUpdate = true;
+      btn.disabled = true;
+      btn.textContent = "更新中…";
+      try {
+        target.postMessage({ type: "SKIP_WAITING" });
+      } catch (e) {
+        userRequestedUpdate = false;
+        btn.disabled = false;
+        btn.textContent = "更新";
+      }
+    });
+  }
+
+  navigator.serviceWorker.addEventListener("controllerchange", function() {
+    if (!userRequestedUpdate) {
+      hideUpdateBar();
+      return;
+    }
+    if (reloaded) return;
+    reloaded = true;
+    window.location.reload();
+  });
+
+  window.addEventListener("load", function() {
+    navigator.serviceWorker.register("sw.js").then(function(reg) {
+      registration = reg;
+      lastCheckAt = Date.now();
+      if (reg.waiting && navigator.serviceWorker.controller) {
+        showUpdateBar(reg.waiting);
+      }
+      reg.addEventListener("updatefound", function() {
+        var nw = reg.installing;
+        if (!nw) return;
+        nw.addEventListener("statechange", function() {
+          if (nw.state === "installed" && navigator.serviceWorker.controller) {
+            showUpdateBar(reg.waiting || nw);
+          } else if (nw.state === "redundant" && waitingWorker === nw) {
+            hideUpdateBar();
+          }
+        });
+      });
+      document.addEventListener("visibilitychange", function() {
+        if (document.hidden) return;
+        var now = Date.now();
+        if (now - lastCheckAt < 1800000) return;
+        lastCheckAt = now;
+        reg.update().catch(function(){});
+      });
+    }).catch(function(){});
+  });
+})();</script>
 </body>
 </html>
