@@ -220,12 +220,44 @@
     #readout:not(.ro-open) .ro-line,
     #readout:not(.ro-open) .ro-tag{ display:none; }
   }
-  /* ---- tap probe panel ---- */
+  /* ---- tap probe panel & marker ---- */
+  #probeMarker{
+    position:fixed; left:0; top:0; z-index:8;
+    width:52px; height:52px; margin:-26px 0 0 -26px;
+    border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    cursor:grab;
+    touch-action:none;
+    user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
+    will-change:transform;
+  }
+  #probeMarker[hidden]{ display:none; }
+  #probeMarker .pm-dot{
+    width:11px; height:11px; border-radius:50%;
+    border:1.8px solid #39e07a;
+    background:radial-gradient(circle, #eaf6fa 0 36%, transparent 40%);
+    pointer-events:none;
+    transition:transform .12s ease, box-shadow .12s ease;
+  }
+  #probeMarker.dragging{ cursor:grabbing; }
+  #probeMarker.dragging .pm-dot{
+    transform:scale(1.22);
+    box-shadow:0 0 0 8px rgba(57,224,122,.20);
+  }
+  body.is-probing,
+  body.is-probing #map{
+    touch-action:none;
+    user-select:none;
+    -webkit-user-select:none;
+    -webkit-touch-callout:none;
+  }
+  #map{ -webkit-touch-callout:none; }
   #tapProbe{
-    position:fixed; z-index:9; pointer-events:none;
+    position:fixed; left:0; top:0; z-index:9; pointer-events:none;
     padding:6px 9px; border-radius:10px;
     font-size:11.5px; line-height:1.45; color:var(--ink);
     white-space:nowrap;
+    will-change:transform;
   }
   #tapProbe .tp-row{ display:flex; align-items:baseline; justify-content:space-between; gap:10px; }
   #tapProbe .tp-k{ color:var(--dim); font-size:10.5px; }
@@ -282,6 +314,7 @@
 
 <div class="ui bl"><div id="legend" class="panel"></div></div>
 <div class="ui br"><div id="scalebar"></div></div>
+<div id="probeMarker" hidden aria-hidden="true"><span class="pm-dot"></span></div>
 <div id="tapProbe" class="panel" hidden role="status" aria-live="polite"></div>
 
 <div class="ui panel strip">
@@ -317,10 +350,17 @@ const D_LAT0 = 402 / 10, D_LON0 = 1395 / 10, D_NLAT = 91, D_NLON = 73;
 const DEPTH = new Int16Array(D_NLAT * D_NLON);
 for (let i = 0; i < DEPTH.length; i++) DEPTH[i] = parseInt(DEPTH_ENC.substr(i * 2, 2), 36) * 5 - 2500;
 function elevAt(lat, lon) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
   if (lat < D_LAT0 || lat > D_LAT0 + 1.5 || lon < D_LON0 || lon > D_LON0 + 1.2) return null;
-  const r = Math.round((lat - D_LAT0) * 60), c = Math.round((lon - D_LON0) * 60);
-  if (r < 0 || r >= D_NLAT || c < 0 || c >= D_NLON) return null;
-  return DEPTH[r * D_NLON + c];
+  const fr = (lat - D_LAT0) * 60, fc = (lon - D_LON0) * 60;
+  const r0 = Math.max(0, Math.min(D_NLAT - 2, Math.floor(fr)));
+  const c0 = Math.max(0, Math.min(D_NLON - 2, Math.floor(fc)));
+  const tr = Math.max(0, Math.min(1, fr - r0));
+  const tc = Math.max(0, Math.min(1, fc - c0));
+  const row0 = r0 * D_NLON, row1 = (r0 + 1) * D_NLON;
+  const e0 = DEPTH[row0 + c0] * (1 - tc) + DEPTH[row0 + c0 + 1] * tc;
+  const e1 = DEPTH[row1 + c0] * (1 - tc) + DEPTH[row1 + c0 + 1] * tc;
+  return e0 * (1 - tr) + e1 * tr;
 }
 /* 陸判定（ETOPO1 の標高 >= 0 を陸とする。水深スナップショットの範囲外は判定不能＝陸とみなさない） */
 function onLand(lat, lon) { const e = elevAt(lat, lon); return e !== null && e >= 0; }
@@ -335,9 +375,10 @@ GLATS.forEach((lat, gi) => GLONS.forEach((lon, gj) => {
   if (e === null || e < 400) CUR_POINTS.push({ lat, lon, gi, gj });
 }));
 /* 波格子（0.1°、沿岸ボックス 49地点） */
-const WAVE_POINTS = [];
-for (let i = 0; i < 7; i++) for (let j = 0; j < 7; j++)
-  WAVE_POINTS.push({ lat: Math.round((407 / 10 + i * 0.1) * 10) / 10, lon: Math.round((140 + j * 0.1) * 10) / 10 });
+const WLATS = [], WLONS = [], WAVE_POINTS = [];
+for (let i = 0; i < 7; i++) WLATS.push(Math.round((407 / 10 + i * 0.1) * 10) / 10);
+for (let j = 0; j < 7; j++) WLONS.push(Math.round((140 + j * 0.1) * 10) / 10);
+WLATS.forEach((lat) => WLONS.forEach((lon) => WAVE_POINTS.push({ lat, lon })));
 const key = (p) => p.lat.toFixed(1) + "," + p.lon.toFixed(1);
 
 /* ================= 状態 ================= */
@@ -629,6 +670,8 @@ function barb(x, y, u, v) {
   if (rem >= 2.5) drawF(6);
 }
 function windAt(lat, lon, t) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+  if (lat < D_LAT0 || lat > D_LAT0 + 1.5 || lon < D_LON0 || lon > D_LON0 + 1.2) return null;
   const dd = dayData(state.date); if (!dd.wind) return null;
   const fx = (lon - D_LON0) / 0.3, fy = (lat - D_LAT0) / 0.3;
   const j0 = Math.max(0, Math.min(3, Math.floor(fx))), i0 = Math.max(0, Math.min(4, Math.floor(fy)));
@@ -636,10 +679,10 @@ function windAt(lat, lon, t) {
   let u = 0, v = 0, w = 0;
   [[i0, j0, (1 - tx) * (1 - ty)], [i0, j0 + 1, tx * (1 - ty)], [i0 + 1, j0, (1 - tx) * ty], [i0 + 1, j0 + 1, tx * ty]].forEach(([i, j, wt]) => {
     const s = dd.wind[key({ lat: GLATS[i], lon: GLONS[j] })]; if (!s) return;
-    const sm = sampleUV(s, t); if (!sm) return;
+    const sm = sampleUV(s, t); if (!sm || !Number.isFinite(sm.u) || !Number.isFinite(sm.v)) return;
     u += sm.u * wt; v += sm.v * wt; w += wt;
   });
-  return w ? { u: u / w, v: v / w } : null;
+  return w > 0 ? { u: u / w, v: v / w } : null;
 }
 function drawBarbs() {
   for (let i = 0; i < 5; i++) for (let j = 0; j < 4; j++) {
@@ -753,15 +796,7 @@ function draw() {
     ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(hx, hy, 7, 0, 7); ctx.stroke();
     ctx.fillStyle = "#ffb35c"; ctx.beginPath(); ctx.arc(hx, hy, 3, 0, 7); ctx.fill();
   }
-  if (state.probe) {
-    const [px2, py2] = xy(state.probe.lat, state.probe.lon);
-    ctx.strokeStyle = "#39e07a"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(px2, py2, 4.5, 0, 7); ctx.stroke();
-    ctx.fillStyle = "#eaf6fa"; ctx.beginPath(); ctx.arc(px2, py2, 2, 0, 7); ctx.fill();
-  } else if (state.tap) {
-    const [tx2, ty2] = xy(state.tap.lat, state.tap.lon);
-    ctx.strokeStyle = "#39e07a"; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(tx2, ty2, 9, 0, 7); ctx.stroke();
-  }
-  if (state.sel) {
+  if (!state.probe && state.sel) {
     const [sx, sy] = xy(state.sel.lat, state.sel.lon);
     ctx.fillStyle = "#39e07a"; ctx.beginPath(); ctx.arc(sx, sy, 3.4, 0, 7); ctx.fill();
   }
@@ -792,6 +827,7 @@ function dirTo16(deg) {
   return DIR16[Math.round(((deg % 360) + 360) % 360 / 22.5) % 16];
 }
 function currentAt(lat, lon, t) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
   if (lat < D_LAT0 || lat > D_LAT0 + 1.5 || lon < D_LON0 || lon > D_LON0 + 1.2) return null;
   const e = elevAt(lat, lon);
   if (e === null || e >= 0) return null;
@@ -804,7 +840,7 @@ function currentAt(lat, lon, t) {
   [[i0, j0, (1 - tx) * (1 - ty)], [i0, j0 + 1, tx * (1 - ty)], [i0 + 1, j0, (1 - tx) * ty], [i0 + 1, j0 + 1, tx * ty]].forEach(([i, j, wt]) => {
     const p = { lat: GLATS[i], lon: GLONS[j] };
     const s = dd.cur[key(p)]; if (!s || cellPos(s, p).land) return;
-    const sm = sampleUV(s, t); if (!sm) return;
+    const sm = sampleUV(s, t); if (!sm || !Number.isFinite(sm.u) || !Number.isFinite(sm.v)) return;
     u += sm.u * wt; v += sm.v * wt; w += wt;
   });
   if (w > 0) return { u: u / w, v: v / w };
@@ -812,14 +848,83 @@ function currentAt(lat, lon, t) {
   for (const p of CUR_POINTS) {
     const s = dd.cur[key(p)]; if (!s) continue;
     const cp = cellPos(s, p); if (cp.land) continue;
-    const sm = sampleUV(s, t); if (!sm) continue;
+    const sm = sampleUV(s, t); if (!sm || !Number.isFinite(sm.u) || !Number.isFinite(sm.v)) continue;
     const d2 = (cp.lat - lat) ** 2 + (cp.lon - lon) ** 2;
     if (d2 < bd) { bd = d2; best = sm; }
   }
   return best;
 }
-function predictDrift1h(lat, lon, t) {
+function waveAt(lat, lon, t) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+  if (lat < WLATS[0] || lat > WLATS[6] || lon < WLONS[0] || lon > WLONS[6]) return null;
+  const e = elevAt(lat, lon);
+  if (e === null || e >= 0) return null;
+  const dd = dayData(state.date);
+  if (!dd.waves) return null;
+  const fx = (lon - WLONS[0]) / 0.1, fy = (lat - WLATS[0]) / 0.1;
+  const j0 = Math.max(0, Math.min(5, Math.floor(fx))), i0 = Math.max(0, Math.min(5, Math.floor(fy)));
+  const tx = Math.min(1, Math.max(0, fx - j0)), ty = Math.min(1, Math.max(0, fy - i0));
+  let hSum = 0, hw = 0, perSum = 0, perw = 0, uSum = 0, vSum = 0, uvw = 0;
+  let shSum = 0, shw = 0, sperSum = 0, sperw = 0, suSum = 0, svSum = 0, suvw = 0;
+  [[i0, j0, (1 - tx) * (1 - ty)], [i0, j0 + 1, tx * (1 - ty)], [i0 + 1, j0, (1 - tx) * ty], [i0 + 1, j0 + 1, tx * ty]].forEach(([i, j, wt]) => {
+    if (wt <= 0) return;
+    const p = { lat: WLATS[i], lon: WLONS[j] };
+    const s = dd.waves[key(p)]; if (!s || cellPos(s, p).land) return;
+    const hv = sample1(s.h, t); if (hv !== null && Number.isFinite(hv)) { hSum += hv * wt; hw += wt; }
+    const pv = sample1(s.per, t); if (pv !== null && Number.isFinite(pv)) { perSum += pv * wt; perw += wt; }
+    const sm = sampleUV(s, t); if (sm && Number.isFinite(sm.u) && Number.isFinite(sm.v)) { uSum += sm.u * wt; vSum += sm.v * wt; uvw += wt; }
+    const shv = sample1(s.sh, t); if (shv !== null && Number.isFinite(shv)) { shSum += shv * wt; shw += wt; }
+    const spv = sample1(s.sper, t); if (spv !== null && Number.isFinite(spv)) { sperSum += spv * wt; sperw += wt; }
+    const ssm = sampleUV({ u: s.su, v: s.sv }, t); if (ssm && Number.isFinite(ssm.u) && Number.isFinite(ssm.v)) { suSum += ssm.u * wt; svSum += ssm.v * wt; suvw += wt; }
+  });
+  if (hw > 0 || uvw > 0) {
+    const u = uvw > 0 ? uSum / uvw : null, v = uvw > 0 ? vSum / uvw : null;
+    const su = suvw > 0 ? suSum / suvw : null, sv = suvw > 0 ? svSum / suvw : null;
+    return {
+      h: hw > 0 ? hSum / hw : null,
+      per: perw > 0 ? perSum / perw : null,
+      from: (u !== null && Math.hypot(u, v) > 1e-6) ? (vecToDir(u, v) + 180) % 360 : null,
+      sh: shw > 0 ? shSum / shw : null,
+      sper: sperw > 0 ? sperSum / sperw : null,
+      sfrom: (su !== null && Math.hypot(su, sv) > 1e-6) ? (vecToDir(su, sv) + 180) % 360 : null,
+    };
+  }
+  let best = null, bd = 0.15 * 0.15;
+  for (const p of WAVE_POINTS) {
+    const s = dd.waves[key(p)]; if (!s) continue;
+    const cp = cellPos(s, p); if (cp.land) continue;
+    const hv = sample1(s.h, t), sm = sampleUV(s, t);
+    if (hv === null && !sm) continue;
+    const d2 = (cp.lat - lat) ** 2 + (cp.lon - lon) ** 2;
+    if (d2 < bd) { bd = d2; best = s; }
+  }
+  if (!best) return null;
+  const sm = sampleUV(best, t), ssm = sampleUV({ u: best.su, v: best.sv }, t);
+  return {
+    h: sample1(best.h, t),
+    per: sample1(best.per, t),
+    from: (sm && Math.hypot(sm.u, sm.v) > 1e-6) ? (vecToDir(sm.u, sm.v) + 180) % 360 : null,
+    sh: sample1(best.sh, t),
+    sper: sample1(best.sper, t),
+    sfrom: (ssm && Math.hypot(ssm.u, ssm.v) > 1e-6) ? (vecToDir(ssm.u, ssm.v) + 180) % 360 : null,
+  };
+}
+function predictDrift1h(lat, lon, t, fast, sm0) {
   const KM_PER_DEG = 6371 * Math.PI / 180;
+  if (fast && sm0) {
+    /* スライド中は局所ベクトルで2段階の簡易算出（currentAt再計算を省略し、指離し時に12分割の精密値へ確定） */
+    let curLat = lat, curLon = lon;
+    const dt = 0.5;
+    for (let k = 0; k < 2; k++) {
+      const nextLat = curLat + (sm0.v * dt) / KM_PER_DEG;
+      const cosLat = Math.max(0.1, Math.cos(curLat * Math.PI / 180));
+      const nextLon = curLon + (sm0.u * dt) / (KM_PER_DEG * cosLat);
+      const e = elevAt(nextLat, nextLon);
+      if (e === null || e >= 0) break;
+      curLat = nextLat; curLon = nextLon;
+    }
+    return haversineKm({ lat, lon }, { lat: curLat, lon: curLon });
+  }
   const steps = 12, dt = 1 / steps;
   let curLat = lat, curLon = lon;
   for (let k = 0; k < steps; k++) {
@@ -837,83 +942,145 @@ function predictDrift1h(lat, lon, t) {
   return haversineKm({ lat, lon }, { lat: curLat, lon: curLon });
 }
 const tapProbeEl = document.getElementById("tapProbe");
-function updateProbePanel() {
+const probeMarkerEl = document.getElementById("probeMarker");
+let isProbeSliding = false;
+let lastProbeHtml = "", lastProbeW = 120, lastProbeH = 56;
+function updateProbePanel(fast) {
   if (!state.probe) {
     if (!tapProbeEl.hidden) tapProbeEl.hidden = true;
+    if (!probeMarkerEl.hidden) probeMarkerEl.hidden = true;
+    lastProbeHtml = "";
     return;
   }
-  const sm = currentAt(state.probe.lat, state.probe.lon, state.t);
-  if (!sm) {
-    tapProbeEl.innerHTML = '<div class="tp-nodata">データなし</div>';
+  const lat = state.probe.lat, lon = state.probe.lon;
+  const useFast = fast !== undefined ? fast : isProbeSliding;
+  let html = "";
+  if (onLand(lat, lon)) {
+    html = '<div class="tp-nodata">陸地</div>';
+  } else if (state.view === "cur") {
+    const sm = currentAt(lat, lon, state.t);
+    if (!sm) {
+      html = '<div class="tp-nodata">—</div>';
+    } else {
+      const sp = Math.hypot(sm.u, sm.v);
+      const dir16 = dirTo16(vecToDir(sm.u, sm.v));
+      const dist1h = predictDrift1h(lat, lon, state.t, useFast, sm);
+      html =
+        '<div class="tp-row"><span class="tp-k">流向</span><span class="tp-v">' + dir16 + '</span></div>' +
+        '<div class="tp-row"><span class="tp-k">流速</span><span class="tp-v num" style="color:' + rampColor(CUR_RAMP, sp) + '">' + sp.toFixed(2) + ' km/h</span></div>' +
+        '<div class="tp-row"><span class="tp-k">1時間到達</span><span class="tp-v num">' + dist1h.toFixed(2) + ' km</span></div>';
+    }
   } else {
-    const sp = Math.hypot(sm.u, sm.v);
-    const dir16 = dirTo16(vecToDir(sm.u, sm.v));
-    const dist1h = predictDrift1h(state.probe.lat, state.probe.lon, state.t);
-    tapProbeEl.innerHTML =
-      '<div class="tp-row"><span class="tp-k">流向</span><span class="tp-v">' + dir16 + '</span></div>' +
-      '<div class="tp-row"><span class="tp-k">流速</span><span class="tp-v num" style="color:' + rampColor(CUR_RAMP, sp) + '">' + sp.toFixed(2) + ' km/h</span></div>' +
-      '<div class="tp-row"><span class="tp-k">1時間到達</span><span class="tp-v num">' + dist1h.toFixed(2) + ' km</span></div>';
+    const wv = waveAt(lat, lon, state.t);
+    if (!wv || (wv.h === null && wv.from === null)) {
+      html = '<div class="tp-nodata">—</div>';
+    } else {
+      const dirTxt = wv.from === null ? "—" : dirTo16(wv.from);
+      const hTxt = wv.h === null ? "—" : wv.h.toFixed(1) + " m";
+      const hCol = wv.h === null ? "inherit" : rampColor(WAVE_RAMP, wv.h);
+      const perTxt = wv.per === null ? "—" : wv.per.toFixed(1) + " s";
+      html =
+        '<div class="tp-row"><span class="tp-k">波向</span><span class="tp-v">' + dirTxt + '</span></div>' +
+        '<div class="tp-row"><span class="tp-k">波高</span><span class="tp-v num" style="color:' + hCol + '">' + hTxt + '</span></div>' +
+        '<div class="tp-row"><span class="tp-k">周期</span><span class="tp-v num">' + perTxt + '</span></div>';
+    }
   }
-  tapProbeEl.hidden = false;
-  const [px, py] = xy(state.probe.lat, state.probe.lon);
-  const pw = tapProbeEl.offsetWidth || 120;
-  const ph = tapProbeEl.offsetHeight || 56;
-  let left = px - pw / 2;
-  let top = py - ph - 12;
-  if (top < 56) top = py + 12;
-  left = Math.max(10, Math.min(W - pw - 10, left));
-  top = Math.max(52, Math.min(H - ph - 10, top));
-  tapProbeEl.style.left = Math.round(left) + "px";
-  tapProbeEl.style.top = Math.round(top) + "px";
+  const wasHidden = tapProbeEl.hidden;
+  if (html !== lastProbeHtml || wasHidden) {
+    tapProbeEl.innerHTML = html;
+    lastProbeHtml = html;
+    tapProbeEl.hidden = false;
+    lastProbeW = tapProbeEl.offsetWidth || 120;
+    lastProbeH = tapProbeEl.offsetHeight || 56;
+  }
+  if (probeMarkerEl.hidden) probeMarkerEl.hidden = false;
+  const [px, py] = xy(lat, lon);
+  probeMarkerEl.style.transform = "translate3d(" + px.toFixed(1) + "px," + py.toFixed(1) + "px,0)";
+  const pw = lastProbeW, ph = lastProbeH;
+  const padX = 10, topSafe = 58, botSafe = 12, offsetY = 38, offsetX = 34;
+  let tx = px - pw / 2;
+  let ty = py - ph - offsetY;
+  if (ty >= topSafe) {
+    tx = Math.max(padX, Math.min(W - pw - padX, tx));
+  } else if (Math.max(topSafe, py + offsetY) + ph <= H - botSafe) {
+    ty = Math.max(topSafe, py + offsetY);
+    tx = Math.max(padX, Math.min(W - pw - padX, tx));
+  } else {
+    tx = (px + offsetX + pw <= W - padX) ? (px + offsetX) : Math.max(padX, px - pw - offsetX);
+    ty = Math.max(topSafe, Math.min(H - ph - botSafe, py - ph / 2));
+  }
+  tapProbeEl.style.transform = "translate3d(" + Math.round(tx) + "px," + Math.round(ty) + "px,0)";
 }
-function depthText() {
-  const p = state.tap || state.sel; if (!p) return "--";
+function depthText(p) {
+  if (!p) return "—";
   const e = elevAt(p.lat, p.lon);
-  return (e === null || e >= 0) ? "--" : (-e) + " m";
+  if (e === null) return "—";
+  return e >= 0 ? "陸地" : Math.round(-e) + " m";
 }
-function windLine() {
+function windLine(p) {
   if (state.layer === "primary") return "";
   const dd = dayData(state.date);
   const miss = '<div class="ro-line"><span class="k">風</span> <span class="num">---° -.- m/s</span></div>';
-  if (!dd.wind || !state.sel) return miss;
-  const w = windAt(state.sel.lat, state.sel.lon, state.t); if (!w) return miss;
+  if (!dd.wind || !p) return miss;
+  const w = windAt(p.lat, p.lon, state.t); if (!w) return miss;
   const sp = Math.hypot(w.u, w.v), from = (vecToDir(w.u, w.v) + 180) % 360;
   return '<div class="ro-line"><span class="k">風</span> <span class="num">' + pad3(from) + "° " + sp.toFixed(1) + " m/s</span></div>";
 }
+let lastReadoutHtml = "", lastReadoutNeedle = null;
 function updateReadout() {
   const dd = dayData(state.date), t = state.t;
-  const scope = '<div class="ro-scope' + (state.tap ? ' is-sel' : '') + '"><span class="ro-dot" aria-hidden="true"></span>' + (state.tap ? '選択地点' : 'ホーム付近') + '</div>';
+  const isSel = !!state.probe;
+  const target = state.probe || state.sel;
+  const scope = '<div class="ro-scope' + (isSel ? ' is-sel' : '') + '"><span class="ro-dot" aria-hidden="true"></span>' + (isSel ? '選択地点' : 'ホーム付近') + '</div>';
   const tag = '<span class="ro-tag">' + dateTag(state.date) + "</span>";
-  const dist = state.sel ? '<span class="num">' + haversineKm(HOME, state.sel).toFixed(1) + " km</span>" : "-- km";
+  const dist = target ? '<span class="num">' + haversineKm(HOME, target).toFixed(1) + " km</span>" : "-- km";
   let needle = 0, html = "";
   if (state.view === "cur") {
-    const s = state.sel && dd.cur && dd.cur[key(state.sel)];
-    const sm = s ? sampleUV(s, t) : null;
+    let sm = null;
+    if (isSel) {
+      sm = currentAt(target.lat, target.lon, t);
+    } else {
+      const s = state.sel && dd.cur && dd.cur[key(state.sel)];
+      sm = s ? sampleUV(s, t) : null;
+    }
     const sp = sm ? Math.hypot(sm.u, sm.v) : null;
     const dir = sm ? vecToDir(sm.u, sm.v) : null;
     needle = dir || 0;
     html = scope + '<div class="ro-dir num">' + (dir === null ? "---" : pad3(dir)) + "<sup>°</sup></div>" +
       '<div class="ro-big num" style="color:' + (sp === null ? "inherit" : rampColor(CUR_RAMP, sp)) + '">' + (sp === null ? "-.--" : sp.toFixed(2)) + ' <span class="ro-unit">km/h</span></div>' +
       '<div class="ro-line">' + dist + "</div>" +
-      '<div class="ro-line"><span class="k">水深</span> ' + depthText() + "</div>" + windLine() + tag;
+      '<div class="ro-line"><span class="k">水深</span> ' + depthText(target) + "</div>" + windLine(target) + tag;
   } else {
-    const s = state.sel && dd.waves && dd.waves[key(state.sel)];
-    const h = s ? sample1(s.h, t) : null, per = s ? sample1(s.per, t) : null;
-    const sm = s ? sampleUV(s, t) : null;
-    const from = sm ? (vecToDir(sm.u, sm.v) + 180) % 360 : null;
-    const sh = s ? sample1(s.sh, t) : null, sper = s ? sample1(s.sper, t) : null;
-    const ssm = s ? sampleUV({ u: s.su, v: s.sv }, t) : null;
-    const sfrom = ssm ? (vecToDir(ssm.u, ssm.v) + 180) % 360 : null;
+    let h = null, per = null, from = null, sh = null, sper = null, sfrom = null;
+    if (isSel) {
+      const wv = waveAt(target.lat, target.lon, t);
+      if (wv) { h = wv.h; per = wv.per; from = wv.from; sh = wv.sh; sper = wv.sper; sfrom = wv.sfrom; }
+    } else {
+      const s = state.sel && dd.waves && dd.waves[key(state.sel)];
+      h = s ? sample1(s.h, t) : null; per = s ? sample1(s.per, t) : null;
+      const sm = s ? sampleUV(s, t) : null;
+      from = sm ? (vecToDir(sm.u, sm.v) + 180) % 360 : null;
+      sh = s ? sample1(s.sh, t) : null; sper = s ? sample1(s.sper, t) : null;
+      const ssm = s ? sampleUV({ u: s.su, v: s.sv }, t) : null;
+      sfrom = ssm ? (vecToDir(ssm.u, ssm.v) + 180) % 360 : null;
+    }
     needle = from || 0;
     html = scope + '<div class="ro-dir num">' + (from === null ? "---" : pad3(from)) + "<sup>°</sup></div>" +
       '<div class="ro-big num">' + (h === null ? "-.-" : h.toFixed(1)) + ' <span class="ro-unit">m</span></div>' +
       '<div class="ro-line"><span class="k">周期</span> <span class="num">' + (per === null ? "-.-" : per.toFixed(1)) + " s</span></div>" +
       '<div class="ro-line"><span class="k">うねり</span> <span class="num">' + (sh === null ? "-.-" : sh.toFixed(1)) + " m ・ " + (sfrom === null ? "---" : pad3(sfrom)) + "° ・ " + (sper === null ? "-.-" : sper.toFixed(1)) + " s</span></div>" +
       '<div class="ro-line">' + dist + "</div>" +
-      '<div class="ro-line"><span class="k">水深</span> ' + depthText() + "</div>" + windLine() + tag;
+      '<div class="ro-line"><span class="k">水深</span> ' + depthText(target) + "</div>" + windLine(target) + tag;
   }
-  document.getElementById("roMain").innerHTML = html;
-  document.getElementById("needle").setAttribute("transform", "rotate(" + needle + " 26 26)");
+  if (html !== lastReadoutHtml) {
+    document.getElementById("roMain").innerHTML = html;
+    lastReadoutHtml = html;
+  }
+  const nRound = Math.round(needle * 10) / 10;
+  if (nRound !== lastReadoutNeedle) {
+    document.getElementById("needle").setAttribute("transform", "rotate(" + nRound + " 26 26)");
+    lastReadoutNeedle = nRound;
+  }
 }
 function buildLegend() {
   let h = '<div>水深 <span style="float:right">m</span></div><div class="bar" style="background:linear-gradient(90deg,#8fd0dd,#4f97b8,#2a628c,#123757)"></div><div class="ticks num"><span>0</span><span>100</span><span>500</span><span>1000+</span></div>';
@@ -1074,7 +1241,7 @@ function ensureWind() {
 function ensureWaves() {
   const dd = dayData(state.date);
   if (dd.waveState !== "idle") return;
-  fetchWaves(state.date).then(() => { draw(); drawStrip(); updateReadout(); }).catch(() => { dd.waveState = "idle"; });
+  fetchWaves(state.date).then(() => { draw(); drawStrip(); updateReadout(); updateProbePanel(); }).catch(() => { dd.waveState = "idle"; });
 }
 function selectAt(lat, lon, init) {
   state.tap = init ? null : { lat, lon };
@@ -1096,6 +1263,7 @@ function updateDateUI() {
 }
 function setDate(s) {
   if (s < MIN_DATE || s > maxDateStr() || s === state.date) { updateDateUI(); return; }
+  cancelProbeGesture(false);
   state.date = s; state.sel = null; state.tap = null; state.probe = null;
   state.loaded = dayData(s).curState === "done";
   playBtn.disabled = !state.loaded; slider.disabled = !state.loaded;
@@ -1131,6 +1299,7 @@ document.getElementById("stOk").addEventListener("click", () => {
 document.getElementById("stCancel").addEventListener("click", () => { stepper.hidden = true; });
 const layerSeg = document.getElementById("layerSeg");
 function setView(v) {
+  cancelProbeGesture(false);
   state.view = v; state.layer = "primary"; state.sel = null; state.tap = null; state.probe = null;
   document.getElementById("viewCur").classList.toggle("on", v === "cur");
   document.getElementById("viewWave").classList.toggle("on", v === "wave");
@@ -1156,14 +1325,13 @@ function syncHomeToggle() {
 }
 homeToggle.addEventListener("click", () => {
   if (state.probe) {
-    state.probe = null;
+    cancelProbeGesture(false);
     if (!state.homeMarker) {
       state.homeMarker = true;
       try { localStorage.setItem(UIKEY, JSON.stringify({ homeMarker: state.homeMarker })); } catch (e) {}
       syncHomeToggle();
     }
-    selectAt(HOME.lat, HOME.lon, true);
-    updateProbePanel();
+    clearProbe();
     return;
   }
   state.homeMarker = !state.homeMarker;
@@ -1184,50 +1352,186 @@ readoutEl.addEventListener("click", toggleReadout);
 readoutEl.addEventListener("keydown", (e) => {
   if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleReadout(); }
 });
-/* タップ判定・ドラッグ（パン）判定しきい値 */
+/* タップ・長押し・マーカースライド計測ジェスチャー */
 const TAP_MAX_MOVE_PX = 10;
 const TAP_MAX_DURATION_MS = 300;
-const SAME_TAP_RADIUS_PX = 20;
+const MARKER_HIT_RADIUS_PX = 26;
+const MARKER_DRAG_SLOP_PX = 4;
+const LONG_PRESS_MS = 250;
 const activePointers = new Set();
-let tapTrack = null;
+let probeGesture = null;
+let slideRafId = 0;
+let pendingSlideXY = null;
+function applyProbeAtXY(clientX, clientY, sliding) {
+  const cx = Math.max(0, Math.min(W, clientX));
+  const cy = Math.max(0, Math.min(H, clientY));
+  const p = inv(cx, cy);
+  const hadProbe = !!state.probe;
+  state.probe = { lat: p.lat, lon: p.lon };
+  state.tap = state.probe;
+  isProbeSliding = !!sliding;
+  updateProbePanel(isProbeSliding);
+  updateReadout();
+  if (!hadProbe) draw();
+}
+function scheduleSlideUpdate(x, y) {
+  pendingSlideXY = [x, y];
+  if (!slideRafId) {
+    slideRafId = requestAnimationFrame(() => {
+      slideRafId = 0;
+      if (!pendingSlideXY) return;
+      const [sx, sy] = pendingSlideXY;
+      pendingSlideXY = null;
+      applyProbeAtXY(sx, sy, true);
+    });
+  }
+}
+function clearProbe() {
+  state.probe = null;
+  isProbeSliding = false;
+  selectAt(HOME.lat, HOME.lon, true);
+  updateProbePanel(false);
+}
+function enterSlidingUI(g) {
+  isProbeSliding = true;
+  document.body.classList.add("is-probing");
+  probeMarkerEl.classList.add("dragging");
+  try { if (g.captureEl && g.captureEl.setPointerCapture) g.captureEl.setPointerCapture(g.id); } catch (_) {}
+}
+function exitSlidingUI(g) {
+  if (g && g.timerId) { clearTimeout(g.timerId); g.timerId = 0; }
+  if (slideRafId) { cancelAnimationFrame(slideRafId); slideRafId = 0; }
+  pendingSlideXY = null;
+  isProbeSliding = false;
+  document.body.classList.remove("is-probing");
+  probeMarkerEl.classList.remove("dragging");
+  if (g && g.captureEl && g.captureEl.releasePointerCapture) {
+    try { g.captureEl.releasePointerCapture(g.id); } catch (_) {}
+  }
+}
+function cancelProbeGesture(finalizeSlide) {
+  if (!probeGesture) return;
+  const g = probeGesture;
+  probeGesture = null;
+  const wasSliding = g.mode === "sliding";
+  exitSlidingUI(g);
+  if (finalizeSlide && wasSliding && state.probe) {
+    updateProbePanel(false);
+    updateReadout();
+  }
+}
 function handleMapTap(clientX, clientY) {
   if (state.probe) {
     const [px, py] = xy(state.probe.lat, state.probe.lon);
-    if (Math.hypot(clientX - px, clientY - py) <= SAME_TAP_RADIUS_PX) {
-      state.probe = null;
-      selectAt(HOME.lat, HOME.lon, true);
-      updateProbePanel();
+    if (Math.hypot(clientX - px, clientY - py) <= MARKER_HIT_RADIUS_PX) {
+      clearProbe();
       return;
     }
   }
-  const p = inv(clientX, clientY);
-  state.probe = { lat: p.lat, lon: p.lon };
-  selectAt(p.lat, p.lon, false);
-  updateProbePanel();
+  applyProbeAtXY(clientX, clientY, false);
 }
-cv.addEventListener("pointerdown", (e) => {
+function onMapPointerDown(e) {
   if (e.pointerType === "mouse" && e.button !== 0) return;
   activePointers.add(e.pointerId);
   if (activePointers.size > 1) {
-    if (tapTrack) tapTrack.cancelled = true;
+    cancelProbeGesture(true);
     return;
   }
-  tapTrack = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, dragged: false, cancelled: false };
-});
-cv.addEventListener("pointermove", (e) => {
-  if (!tapTrack || tapTrack.id !== e.pointerId) return;
-  if (Math.hypot(e.clientX - tapTrack.x, e.clientY - tapTrack.y) > TAP_MAX_MOVE_PX) tapTrack.dragged = true;
+  cancelProbeGesture(false);
+  let onMarker = false, grabDx = 0, grabDy = 0;
+  if (state.probe) {
+    const [px, py] = xy(state.probe.lat, state.probe.lon);
+    if (Math.hypot(e.clientX - px, e.clientY - py) <= MARKER_HIT_RADIUS_PX) {
+      onMarker = true;
+      grabDx = e.clientX - px;
+      grabDy = e.clientY - py;
+    }
+  }
+  const g = {
+    id: e.pointerId,
+    startX: e.clientX, startY: e.clientY,
+    curX: e.clientX, curY: e.clientY,
+    startT: e.timeStamp,
+    mode: onMarker ? "marker-hold" : "pending",
+    grabDx, grabDy,
+    timerId: 0,
+    captureEl: e.currentTarget,
+  };
+  probeGesture = g;
+  if (onMarker) {
+    document.body.classList.add("is-probing");
+    try { if (g.captureEl && g.captureEl.setPointerCapture) g.captureEl.setPointerCapture(g.id); } catch (_) {}
+  } else {
+    g.timerId = window.setTimeout(() => {
+      if (probeGesture !== g || g.mode !== "pending" || activePointers.size !== 1) return;
+      g.timerId = 0;
+      g.mode = "sliding";
+      try { navigator.vibrate?.(10); } catch (_) {}
+      enterSlidingUI(g);
+      applyProbeAtXY(g.curX, g.curY, true);
+    }, LONG_PRESS_MS);
+  }
+}
+window.addEventListener("pointermove", (e) => {
+  const g = probeGesture;
+  if (!g || g.id !== e.pointerId) return;
+  g.curX = e.clientX;
+  g.curY = e.clientY;
+  const dist = Math.hypot(e.clientX - g.startX, e.clientY - g.startY);
+  if (g.mode === "pending") {
+    if (dist > TAP_MAX_MOVE_PX) {
+      if (g.timerId) { clearTimeout(g.timerId); g.timerId = 0; }
+      g.mode = "pan";
+    }
+  } else if (g.mode === "marker-hold") {
+    if (dist > MARKER_DRAG_SLOP_PX) {
+      g.mode = "sliding";
+      enterSlidingUI(g);
+      scheduleSlideUpdate(e.clientX - g.grabDx, e.clientY - g.grabDy);
+    }
+  } else if (g.mode === "sliding") {
+    scheduleSlideUpdate(e.clientX - g.grabDx, e.clientY - g.grabDy);
+  }
 });
 function endMapPointer(e, isCancel) {
   activePointers.delete(e.pointerId);
-  if (!tapTrack || tapTrack.id !== e.pointerId) return;
-  const tr = tapTrack;
-  tapTrack = null;
-  if (isCancel || tr.cancelled || tr.dragged) return;
-  if (Math.hypot(e.clientX - tr.x, e.clientY - tr.y) > TAP_MAX_MOVE_PX) return;
-  if ((e.timeStamp - tr.t) > TAP_MAX_DURATION_MS) return;
-  handleMapTap(e.clientX, e.clientY);
+  const g = probeGesture;
+  if (!g || g.id !== e.pointerId) return;
+  probeGesture = null;
+  const mode = g.mode;
+  exitSlidingUI(g);
+  if (mode === "sliding") {
+    if (!isCancel) {
+      applyProbeAtXY(e.clientX - g.grabDx, e.clientY - g.grabDy, false);
+    } else if (state.probe) {
+      updateProbePanel(false);
+      updateReadout();
+    }
+    return;
+  }
+  if (isCancel || mode === "pan") return;
+  if (mode === "marker-hold") {
+    if ((e.timeStamp - g.startT) <= TAP_MAX_DURATION_MS) {
+      clearProbe();
+    }
+    return;
+  }
+  if (mode === "pending") {
+    if (Math.hypot(e.clientX - g.startX, e.clientY - g.startY) <= TAP_MAX_MOVE_PX &&
+        (e.timeStamp - g.startT) <= TAP_MAX_DURATION_MS) {
+      handleMapTap(e.clientX, e.clientY);
+    }
+  }
 }
+window.addEventListener("touchmove", (e) => {
+  if (probeGesture && (probeGesture.mode === "sliding" || probeGesture.mode === "marker-hold") && e.touches.length === 1) {
+    if (e.cancelable) e.preventDefault();
+  }
+}, { passive: false });
+cv.addEventListener("contextmenu", (e) => e.preventDefault());
+probeMarkerEl.addEventListener("contextmenu", (e) => e.preventDefault());
+cv.addEventListener("pointerdown", onMapPointerDown);
+probeMarkerEl.addEventListener("pointerdown", onMapPointerDown);
 window.addEventListener("pointerup", (e) => endMapPointer(e, false));
 window.addEventListener("pointercancel", (e) => endMapPointer(e, true));
 let lastTs = 0;
