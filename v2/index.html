@@ -3342,7 +3342,14 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
 <script>(function(){
   if (typeof cardData !== "function" || typeof buildCardOps !== "function" || typeof renderCardOps !== "function") return;
 
-  var CARD_UNITS = { "波": "m", "周期": "s", "風": "m/s", "水温": "℃" };
+  // Color tokens aligned with H&R logo (#0a2536) and main screen summary chips
+  // (.chip .sun-up .sun-arrow = var(--sunset), .chip .sun-down .sun-arrow = var(--sunrise))
+  var HR_DARK_TEAL = "#0a2536";
+  var SUN_ARROW_LIGHT = { rise: "#c2577f", set: "#1d7fa8" };
+  var SUN_ARROW_DARK  = { rise: "#e893b8", set: "#5fb9e3" };
+
+  var CARD_UNITS = { "波": "m", "波高": "m", "周期": "s", "風": "m/s", "水温": "℃" };
+  var TIDE_NAMES_RE = /^(?:大潮|中潮|小潮|長潮|若潮)$/;
   var COORD_RE = /(?:\d{2,3}\.\d{3,}|[NS]\s*\d{1,2}\s*[°度]|[EW]\s*\d{2,3}\s*[°度]|北緯|東経)/i;
 
   function collectBlockedLocationTerms() {
@@ -3400,60 +3407,130 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
     return out.trim();
   }
 
+  function formatCardHour(raw) {
+    var s = String(raw || "").trim();
+    if (!s) return "—";
+    var hm = s.match(/^(\d{1,2})\s*:\s*(\d{2})$/);
+    if (hm) {
+      var hh = parseInt(hm[1], 10);
+      return (hh < 10 ? "0" : "") + hh + ":" + hm[2];
+    }
+    var ja = s.match(/(\d{1,2})\s*時/);
+    if (ja) {
+      var hj = parseInt(ja[1], 10);
+      return (hj < 10 ? "0" : "") + hj + ":00";
+    }
+    var num = s.match(/^(\d{1,2})$/);
+    if (num) {
+      var hn = parseInt(num[1], 10);
+      return (hn < 10 ? "0" : "") + hn + ":00";
+    }
+    return s;
+  }
+
+  function resolveCardGrid(d) {
+    var tide = d && d.tide ? String(d.tide).trim() : "";
+    var map = {};
+    var rows = (d && Array.isArray(d.rows)) ? d.rows : [];
+    for (var r = 0; r < rows.length; r++) {
+      var row = rows[r] || [];
+      for (var c = 0; c < row.length; c++) {
+        var ch = row[c];
+        if (!ch) continue;
+        if (ch.sun) {
+          map.sun = ch;
+          continue;
+        }
+        var lbl = String(ch.label || "").trim();
+        var val = String(ch.value || "").trim();
+        if (lbl === "潮まわり" || lbl === "潮回り" || (!lbl && TIDE_NAMES_RE.test(val))) {
+          if (!tide && val && val !== "—") tide = val;
+        } else if (lbl === "波" || lbl === "波高") {
+          map.wave = ch;
+        } else if (lbl === "周期") {
+          map.period = ch;
+        } else if (lbl === "風") {
+          map.wind = ch;
+        } else if (lbl === "うねり") {
+          map.swell = ch;
+        } else if (lbl === "水温") {
+          map.temp = ch;
+        }
+      }
+    }
+
+    var grid = [
+      { key: "wave",   label: "波高",             value: map.wave   ? map.wave.value   : "—", unit: map.wave   ? map.wave.unit   : "" },
+      { key: "period", label: "周期",             value: map.period ? map.period.value : "—", unit: map.period ? map.period.unit : "" },
+      { key: "wind",   label: "風",               value: map.wind   ? map.wind.value   : "—", unit: map.wind   ? map.wind.unit   : "" },
+      { key: "swell",  label: "うねり",           value: map.swell  ? map.swell.value  : "—", unit: map.swell  ? map.swell.unit  : "" },
+      { key: "temp",   label: "水温",             value: map.temp   ? map.temp.value   : "—", unit: map.temp   ? map.temp.unit   : "" },
+      { key: "sun",    label: "日の出 / 日の入り", sun: map.sun && map.sun.sun ? map.sun.sun : null, value: "—", unit: "" }
+    ];
+    return { tide: tide, grid: grid };
+  }
+
   function measureRunsWidth(runs, measure) {
     var total = 0;
     for (var i = 0; i < runs.length; i++) {
       var r = runs[i];
       if (r.gap) total += r.gap;
-      if (r.icon) total += r.w;
-      else total += measure(r.text, r.font);
+      total += measure(r.text, r.font);
     }
     return total;
   }
 
-  function drawSunVectorIcon(ctx, kind, cx, cy, size, color) {
-    var lw = Math.max(1.8, size * 0.082);
-    var hy = cy + size * 0.30;
-    var halfW = size * 0.44;
-    var r = size * 0.23;
-    var arrowTop = cy - size * 0.40;
-    var arrowBot = cy - size * 0.08;
-    var headW = size * 0.16;
-    var headH = size * 0.14;
+  function buildCellRuns(cell, size, pal, sunColors) {
+    var sans = (typeof CARD_FONT !== "undefined" && CARD_FONT.sans)
+      ? CARD_FONT.sans
+      : '"Zen Kaku Gothic New", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif';
+    var numFont = "900 " + size + "px " + sans;
+    var textFont = "700 " + Math.round(size * 0.86) + "px " + sans;
+    var dirFont = "700 " + Math.round(size * 0.84) + "px " + sans;
+    var unitFont = "500 " + Math.round(size * 0.56) + "px " + sans;
+    var numStroke = Math.max(0.4, +(size * 0.016).toFixed(2));
 
-    ctx.save();
-    ctx.strokeStyle = color;
-    ctx.fillStyle = color;
-    ctx.lineWidth = lw;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-
-    // Horizon line
-    ctx.beginPath();
-    ctx.moveTo(cx - halfW, hy);
-    ctx.lineTo(cx + halfW, hy);
-    ctx.stroke();
-
-    // Sun semi-circle resting on horizon
-    ctx.beginPath();
-    ctx.arc(cx, hy, r, Math.PI, 0, false);
-    ctx.stroke();
-
-    // Vertical direction arrow (up for sunrise, down for sunset)
-    ctx.beginPath();
-    ctx.moveTo(cx, arrowTop);
-    ctx.lineTo(cx, arrowBot);
-    if (kind === "sunrise") {
-      ctx.moveTo(cx - headW, arrowTop + headH);
-      ctx.lineTo(cx, arrowTop);
-      ctx.lineTo(cx + headW, arrowTop + headH);
-    } else {
-      ctx.moveTo(cx - headW, arrowBot - headH);
-      ctx.lineTo(cx, arrowBot);
-      ctx.lineTo(cx + headW, arrowBot - headH);
+    if (cell.sun && (cell.sun.rise || cell.sun.set)) {
+      var arrowFont = "700 " + Math.round(size * 0.88) + "px " + sans;
+      var arrowDy = -Math.round(size * 0.04);
+      var sunRuns = [];
+      if (cell.sun.rise) {
+        sunRuns.push({ text: "↑", font: arrowFont, fill: sunColors.rise, dy: arrowDy });
+        sunRuns.push({ text: cell.sun.rise, font: numFont, fill: pal.ink, gap: Math.round(size * 0.06), strokeWidth: numStroke });
+      }
+      if (cell.sun.set) {
+        sunRuns.push({ text: "↓", font: arrowFont, fill: sunColors.set, gap: sunRuns.length ? Math.round(size * 0.34) : 0, dy: arrowDy });
+        sunRuns.push({ text: cell.sun.set, font: numFont, fill: pal.ink, gap: Math.round(size * 0.06), strokeWidth: numStroke });
+      }
+      return sunRuns;
     }
-    ctx.stroke();
-    ctx.restore();
+
+    var val = String(cell.value || "").trim() || "—";
+    if (val === "—") {
+      return [{ text: "—", font: "700 " + size + "px " + sans, fill: pal.dim }];
+    }
+
+    var runs = [];
+    var split = val.match(/^([^\d.+-]+?)\s*([\d.+-]+)$/);
+    if (split) {
+      // Wind direction + speed (e.g. "西" + "13.9")
+      runs.push({ text: split[1], font: dirFont, fill: pal.ink });
+      runs.push({ text: split[2], font: numFont, fill: pal.ink, gap: Math.round(size * 0.22), strokeWidth: numStroke });
+    } else if (/\d/.test(val)) {
+      runs.push({ text: val, font: numFont, fill: pal.ink, strokeWidth: numStroke });
+    } else {
+      runs.push({ text: val, font: textFont, fill: pal.ink });
+    }
+
+    if (cell.unit && /\d/.test(val)) {
+      runs.push({
+        text: cell.unit,
+        font: unitFont,
+        fill: pal.dim,
+        gap: Math.round(size * 0.16)
+      });
+    }
+    return runs;
   }
 
   window.cardData = function() {
@@ -3522,102 +3599,111 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
     var dateStr = (titleEl ? titleEl.textContent : "") + (dowEl ? dowEl.textContent : "");
     var hourStr = hourEl ? hourEl.textContent : "";
 
-    return { date: dateStr, hour: hourStr, rows: rows };
+    var resolved = resolveCardGrid({ rows: rows });
+    return {
+      date: dateStr,
+      hour: hourStr,
+      tide: resolved.tide,
+      rows: rows
+    };
   };
 
   window.cardChipRuns = function(chip, size, pal) {
-    var sans = (typeof CARD_FONT !== "undefined" && CARD_FONT.sans)
-      ? CARD_FONT.sans
-      : '"Zen Kaku Gothic New", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif';
-    var labelFont = "700 " + Math.round(size * 0.88) + "px " + sans;
-    var valFont = "900 " + size + "px " + sans;
-    var unitFont = "500 " + Math.round(size * 0.74) + "px " + sans;
-    var unitDy = Math.round(size * 0.08);
-    var numStroke = Math.max(0.45, +(size * 0.018).toFixed(2));
-
-    if (chip.sun) {
-      var icoSize = Math.round(size * 0.94);
-      var icoW = Math.round(size * 0.96);
-      return [
-        { icon: "sunrise", size: icoSize, w: icoW, fill: pal.sunrise },
-        { text: chip.sun.rise, font: valFont, fill: pal.ink, gap: Math.round(size * 0.22), strokeWidth: numStroke },
-        { icon: "sunset", size: icoSize, w: icoW, fill: pal.sunset, gap: Math.round(size * 0.60) },
-        { text: chip.sun.set, font: valFont, fill: pal.ink, gap: Math.round(size * 0.22), strokeWidth: numStroke }
-      ];
-    }
-
-    var runs = [];
-    if (chip.label) {
-      runs.push({ text: chip.label, font: labelFont, fill: pal.ink2, dy: Math.round(size * 0.02) });
-    }
-
-    var val = String(chip.value || "");
-    var valGap = chip.label ? Math.round(size * 0.28) : 0;
-    var split = val.match(/^([^\d.+-]+)([\d.+-]+)$/);
-    if (split) {
-      // Direction + numeric speed (e.g. "西" + "12.9")
-      runs.push({ text: split[1], font: valFont, fill: pal.ink, gap: valGap });
-      runs.push({ text: split[2], font: valFont, fill: pal.ink, gap: Math.round(size * 0.08), strokeWidth: numStroke });
-    } else {
-      runs.push({
-        text: val,
-        font: valFont,
-        fill: pal.ink,
-        gap: valGap,
-        strokeWidth: /\d/.test(val) ? numStroke : 0
-      });
-    }
-
-    if (chip.unit) {
-      runs.push({
-        text: chip.unit,
-        font: unitFont,
-        fill: pal.dim,
-        gap: Math.round(size * 0.11),
-        dy: unitDy
-      });
-    }
-    return runs;
+    var isDark = !!(typeof document !== "undefined" && document.documentElement && document.documentElement.dataset && document.documentElement.dataset.theme === "dark");
+    var sunColors = isDark ? SUN_ARROW_DARK : SUN_ARROW_LIGHT;
+    return buildCellRuns(chip, size, pal, sunColors);
   };
 
   window.buildCardOps = function(d, measure) {
     var pal = typeof cardPalette === "function" ? cardPalette() : CARD_DARK;
+    var isDark = !!(typeof document !== "undefined" && document.documentElement && document.documentElement.dataset && document.documentElement.dataset.theme === "dark");
     var fontSerif = (typeof CARD_FONT !== "undefined" && CARD_FONT.serif) ? CARD_FONT.serif : "serif";
+    var fontSans = (typeof CARD_FONT !== "undefined" && CARD_FONT.sans)
+      ? CARD_FONT.sans
+      : '"Zen Kaku Gothic New", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif';
     var fontMono = (typeof CARD_FONT !== "undefined" && CARD_FONT.mono) ? CARD_FONT.mono : "monospace";
 
+    var accentColor = isDark ? "#18465f" : HR_DARK_TEAL;
+    var badgeBg = isDark ? "#143b52" : HR_DARK_TEAL;
+    var badgeFg = "#ffffff";
+    var badgeBorder = isDark ? pal.border : null;
+    var pillBg = isDark ? "rgba(190, 220, 235, 0.08)" : "rgba(16, 34, 45, 0.04)";
+    var pillBorder = pal.border;
+    var ruleMajor = pal.border;
+    var ruleMinor = isDark ? "rgba(190, 220, 235, 0.14)" : "rgba(16, 34, 45, 0.12)";
+    var sunColors = isDark ? SUN_ARROW_DARK : SUN_ARROW_LIGHT;
+
     var W = 1080;
-    var pad = 72;
+    var barH = 8;
+    var pad = 64;
+    var rightEdge = W - pad;
     var contentW = W - pad * 2;
     var ops = [{ t: "bg" }, { t: "grid" }];
 
-    // Header register label
+    // ---- Header Line 1: Register label (left) & compact dark-teal HH:00 badge (right) ----
+    var row1Top = barH + pad;
+    var badgeH = 46;
+    var row1MidY = row1Top + Math.round(badgeH / 2);
+    var hourText = formatCardHour(d.hour);
+    var badgeFont = "700 26px " + fontMono;
+    var badgePadX = 18;
+    var badgeW = Math.round(measure(hourText, badgeFont) + badgePadX * 2);
+    var badgeX = rightEdge - badgeW;
+
     ops.push({
       t: "text",
-      text: "TIDE STATION — DAILY READOUT",
+      text: "TIDE STATION - DAILY READOUT",
       x: pad,
-      y: 96,
-      font: "700 30px " + fontMono,
+      y: row1MidY,
+      font: "700 21px " + fontMono,
       fill: pal.dim,
-      spacing: 5
+      spacing: 3.5,
+      middle: true
     });
 
-    // Date heading & time readout pill aligned on the same horizontal band
-    var hourFont = "600 50px " + fontSerif;
-    var hourW = measure(d.hour, hourFont);
-    var segPadX = 22;
-    var segW = Math.round(hourW + segPadX * 2);
-    var segH = 88;
-    var headerTop = 128;
+    ops.push({
+      t: "pill",
+      x: badgeX,
+      y: row1Top,
+      w: badgeW,
+      h: badgeH,
+      r: 6,
+      fill: badgeBg,
+      stroke: badgeBorder,
+      lineWidth: badgeBorder ? 1.5 : 0
+    });
+    ops.push({
+      t: "text",
+      text: hourText,
+      x: badgeX + badgeW / 2,
+      y: row1MidY + 1,
+      font: badgeFont,
+      fill: badgeFg,
+      align: "center",
+      middle: true
+    });
 
-    var dateSize = 80;
-    var sizes = [80, 76, 72, 68];
-    for (var si = 0; si < sizes.length; si++) {
-      dateSize = sizes[si];
-      var dw = measure(d.date, "600 " + dateSize + "px " + fontSerif);
-      if (dw + 28 + segW <= contentW) break;
+    // ---- Header Line 2: Date (left) + subtle tide-phase pill tag immediately to its right ----
+    var resolved = resolveCardGrid(d);
+    var tideText = resolved.tide;
+    var pillFont = "500 24px " + fontSans;
+    var pillH = 40;
+    var pillPadX = 18;
+    var pillGap = 22;
+    var pillW = tideText ? Math.round(measure(tideText, pillFont) + pillPadX * 2) : 0;
+
+    var row2Top = row1Top + badgeH + 22;
+    var dateSize = 60;
+    var dateSizes = [60, 56, 52, 48, 44];
+    var dateW = 0;
+    for (var si = 0; si < dateSizes.length; si++) {
+      dateSize = dateSizes[si];
+      dateW = measure(d.date, "600 " + dateSize + "px " + fontSerif);
+      if (dateW + (tideText ? pillGap + pillW : 0) <= contentW) break;
     }
 
-    var dateBaselineY = headerTop + Math.round(dateSize * 0.85) + Math.round((80 - dateSize) * 0.35);
+    var dateBandH = 66;
+    var dateBaselineY = row2Top + Math.round(dateSize * 0.86) + Math.round((60 - dateSize) * 0.25);
     ops.push({
       t: "text",
       text: d.date,
@@ -3627,111 +3713,127 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
       fill: pal.ink
     });
 
-    var segX = W - pad - segW;
-    var segY = headerTop;
-    ops.push({ t: "seg", x: segX, y: segY, w: segW, h: segH });
-    ops.push({
-      t: "text",
-      text: d.hour,
-      x: segX + segW / 2,
-      y: segY + segH / 2 + 2,
-      font: hourFont,
-      fill: pal.ink,
-      align: "center",
-      middle: true
-    });
-
-    // Badge rows: choose largest readable font that fits contentW, then align both edges to pad..W-pad
-    var chipGap = 14;
-    var rowGap = 16;
-    var chipH = 90;
-    var minPadX = 20;
-    var chipSizes = [36, 34, 32, 30, 28, 26, 24];
-    var layoutRows = null;
-
-    for (var ci = 0; ci < chipSizes.length; ci++) {
-      var fs = chipSizes[ci];
-      var cand = d.rows.map(function(row) {
-        return row.map(function(chip) {
-          var runs = window.cardChipRuns(chip, fs, pal);
-          var cw = measureRunsWidth(runs, measure);
-          return { runs: runs, contentW: cw, w: Math.ceil(cw + minPadX * 2) };
-        });
+    if (tideText) {
+      var pillX = Math.round(pad + dateW + pillGap);
+      var pillY = dateBaselineY - Math.round(dateSize * 0.42) - Math.round(pillH / 2);
+      ops.push({
+        t: "pill",
+        x: pillX,
+        y: pillY,
+        w: pillW,
+        h: pillH,
+        r: Math.round(pillH / 2),
+        fill: pillBg,
+        stroke: pillBorder,
+        lineWidth: 1.5
       });
-      var maxRowW = 0;
-      for (var ri = 0; ri < cand.length; ri++) {
-        var rLen = cand[ri].length;
-        var sumW = 0;
-        for (var ki = 0; ki < rLen; ki++) sumW += cand[ri][ki].w;
-        sumW += (rLen - 1) * chipGap;
-        if (sumW > maxRowW) maxRowW = sumW;
-      }
-      layoutRows = cand;
-      if (maxRowW <= contentW) break;
+      ops.push({
+        t: "text",
+        text: tideText,
+        x: pillX + pillW / 2,
+        y: pillY + pillH / 2 + 1,
+        font: pillFont,
+        fill: pal.ink2,
+        align: "center",
+        middle: true
+      });
     }
 
-    var y = headerTop + segH + 40;
-    for (var rIdx = 0; rIdx < layoutRows.length; rIdx++) {
-      var items = layoutRows[rIdx];
-      var gapsTotal = (items.length - 1) * chipGap;
-      var naturalW = gapsTotal;
-      for (var ii = 0; ii < items.length; ii++) naturalW += items[ii].w;
+    // ---- Main Data Grid: 3 columns x 2 rows framed by hairline horizontal rules ----
+    var gridTopY = row2Top + dateBandH + 32;
+    var rowH = 122;
+    var gridMidY = gridTopY + rowH;
+    var gridBotY = gridTopY + rowH * 2;
+    var colW = contentW / 3;
+    var cellPadL = 24;
 
-      var extra = contentW - naturalW;
-      if (extra > 0 && items.length >= 2 && (extra / items.length) <= 96) {
-        var per = Math.floor(extra / items.length);
-        var rem = extra - per * items.length;
-        for (var ai = 0; ai < items.length; ai++) {
-          items[ai].w += per + (ai < rem ? 1 : 0);
-        }
-      }
+    // Top, middle, and bottom horizontal hairline rules (full pad..rightEdge width)
+    ops.push({ t: "rule", x1: pad, y1: gridTopY, x2: rightEdge, y2: gridTopY, color: ruleMajor, lineWidth: 1.5 });
+    ops.push({ t: "rule", x1: pad, y1: gridMidY, x2: rightEdge, y2: gridMidY, color: ruleMinor, lineWidth: 1 });
+    ops.push({ t: "rule", x1: pad, y1: gridBotY, x2: rightEdge, y2: gridBotY, color: ruleMajor, lineWidth: 1.5 });
 
-      var x = pad;
-      for (var bi = 0; bi < items.length; bi++) {
-        var it = items[bi];
-        ops.push({
-          t: "chip",
-          x: x,
-          y: y,
-          w: it.w,
-          h: chipH,
-          contentW: it.contentW,
-          runs: it.runs
-        });
-        x += it.w + chipGap;
-      }
-      y += chipH + rowGap;
+    // Subtle vertical column dividers inside the 3x2 grid
+    for (var vc = 1; vc <= 2; vc++) {
+      var vx = Math.round(pad + colW * vc);
+      ops.push({ t: "rule", x1: vx, y1: gridTopY + 18, x2: vx, y2: gridMidY - 18, color: ruleMinor, lineWidth: 1 });
+      ops.push({ t: "rule", x1: vx, y1: gridMidY + 18, x2: vx, y2: gridBotY - 18, color: ruleMinor, lineWidth: 1 });
     }
 
-    // Footer band: vertically center TIDEREAD and H&R logo with balanced breathing room
-    var chipsEndY = y - rowGap;
-    var footerGapTop = 44;
-    var logoH = 44;
+    var labelFont = "700 21px " + fontSans;
+    var gridCells = resolved.grid;
+    for (var idx = 0; idx < gridCells.length; idx++) {
+      var cell = gridCells[idx];
+      var rIdx = Math.floor(idx / 3);
+      var cIdx = idx % 3;
+      var cellLeft = pad + colW * cIdx;
+      var textX = Math.round(cellLeft + (cIdx === 0 ? 0 : cellPadL));
+      var cellRight = (cIdx === 2) ? rightEdge : (cellLeft + colW - 16);
+      var availW = Math.max(120, cellRight - textX);
+      var ry = gridTopY + rIdx * rowH;
+
+      // Upper tier: extra-small muted label
+      ops.push({
+        t: "text",
+        text: cell.label,
+        x: textX,
+        y: ry + 34,
+        font: labelFont,
+        fill: pal.dim,
+        spacing: 1,
+        middle: true
+      });
+
+      // Lower tier: bold value (+ slightly smaller unit), auto-fitted within column width
+      var candidateSizes = cell.key === "sun"
+        ? [38, 36, 34, 32, 30, 28, 26]
+        : [42, 39, 36, 33, 30, 27, 24];
+      var chosenRuns = null;
+      for (var fi = 0; fi < candidateSizes.length; fi++) {
+        var runs = buildCellRuns(cell, candidateSizes[fi], pal, sunColors);
+        chosenRuns = runs;
+        if (measureRunsWidth(runs, measure) <= availW) break;
+      }
+
+      ops.push({
+        t: "runs",
+        x: textX,
+        y: ry + 95,
+        runs: chosenRuns
+      });
+    }
+
+    // ---- Footer Band: "潮読 TIDEREAD" (left) & H&R logo (right-aligned to rightEdge) ----
+    var footerGapTop = 34;
+    var logoH = 40;
     var logoFallbackW = Math.round(logoH * (780 / 334));
-    var footerMidY = chipsEndY + footerGapTop + Math.round(logoH / 2);
-    var H = footerMidY + Math.round(logoH / 2) + 54;
+    var footerTop = gridBotY + footerGapTop;
+    var footerMidY = footerTop + Math.round(logoH / 2);
+    var H = footerTop + logoH + pad;
 
     ops.push({
       t: "text",
-      text: "TIDEREAD",
+      text: "潮読 TIDEREAD",
       x: pad,
       y: footerMidY + 1,
-      font: "700 25px " + fontMono,
+      font: "500 22px " + fontSans,
       fill: pal.dim,
-      spacing: 4,
+      spacing: 4.5,
       middle: true
     });
     ops.push({
       t: "logo",
-      x: W - pad - logoFallbackW,
-      y: footerMidY - Math.round(logoH / 2),
+      x: rightEdge - logoFallbackW,
+      y: footerTop,
       w: logoFallbackW,
       h: logoH,
-      right: W - pad,
+      right: rightEdge,
       cy: footerMidY,
-      alpha: 0.5
+      radius: 5,
+      alpha: 0.96
     });
+
     ops.push({ t: "frame" });
+    ops.push({ t: "accentBar", h: barH, color: accentColor });
 
     return { w: W, h: H, ops: ops, pal: pal };
   };
@@ -3760,6 +3862,35 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
         ctx.strokeStyle = pal.border;
         ctx.lineWidth = 2;
         ctx.strokeRect(1, 1, spec.w - 2, spec.h - 2);
+      } else if (op.t === "accentBar") {
+        ctx.fillStyle = op.color;
+        ctx.fillRect(0, 0, spec.w, op.h);
+      } else if (op.t === "rule") {
+        ctx.save();
+        ctx.strokeStyle = op.color;
+        ctx.lineWidth = op.lineWidth || 1;
+        var isH = op.y1 === op.y2;
+        var isV = op.x1 === op.x2;
+        var x1 = isV ? Math.round(op.x1) + 0.5 : op.x1;
+        var x2 = isV ? Math.round(op.x2) + 0.5 : op.x2;
+        var y1 = isH ? Math.round(op.y1) + 0.5 : op.y1;
+        var y2 = isH ? Math.round(op.y2) + 0.5 : op.y2;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+        ctx.restore();
+      } else if (op.t === "pill") {
+        cardRoundRect(ctx, op.x, op.y, op.w, op.h, op.r || 6);
+        if (op.fill) {
+          ctx.fillStyle = op.fill;
+          ctx.fill();
+        }
+        if (op.stroke && op.lineWidth) {
+          ctx.strokeStyle = op.stroke;
+          ctx.lineWidth = op.lineWidth;
+          ctx.stroke();
+        }
       } else if (op.t === "text") {
         ctx.font = op.font;
         ctx.fillStyle = op.fill;
@@ -3770,62 +3901,27 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
         if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
         ctx.textAlign = "left";
         ctx.textBaseline = "alphabetic";
-      } else if (op.t === "seg") {
-        cardRoundRect(ctx, op.x, op.y, op.w, op.h, 10);
-        ctx.fillStyle = pal.surface;
-        ctx.fill();
-        ctx.strokeStyle = pal.borderSoft;
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-      } else if (op.t === "chip") {
-        cardRoundRect(ctx, op.x, op.y, op.w, op.h, 8);
-        ctx.fillStyle = pal.surface;
-        ctx.fill();
-        ctx.strokeStyle = pal.border;
-        ctx.lineWidth = 2;
-        ctx.stroke();
-
-        var totalW = typeof op.contentW === "number" ? op.contentW : 0;
-        if (!totalW) {
-          for (var mi = 0; mi < op.runs.length; mi++) {
-            var mr = op.runs[mi];
-            if (mr.gap) totalW += mr.gap;
-            if (mr.icon) totalW += mr.w;
-            else {
-              ctx.font = mr.font;
-              totalW += ctx.measureText(mr.text).width;
-            }
-          }
-        }
-
-        var cx = op.x + (op.w - totalW) / 2;
-        var midY = op.y + op.h / 2 + 1;
-        ctx.textBaseline = "middle";
+      } else if (op.t === "runs") {
+        var cx = op.x;
+        ctx.textBaseline = "alphabetic";
         ctx.textAlign = "left";
-
         for (var ri = 0; ri < op.runs.length; ri++) {
           var run = op.runs[ri];
           if (run.gap) cx += run.gap;
-          if (run.icon) {
-            drawSunVectorIcon(ctx, run.icon, cx + run.w / 2, midY - 1, run.size, run.fill);
-            cx += run.w;
-          } else {
-            ctx.font = run.font;
-            ctx.fillStyle = run.fill;
-            var ty = midY + (run.dy || 0);
-            ctx.fillText(run.text, cx, ty);
-            if (run.strokeWidth) {
-              ctx.save();
-              ctx.strokeStyle = run.fill;
-              ctx.lineWidth = run.strokeWidth;
-              ctx.lineJoin = "round";
-              ctx.strokeText(run.text, cx, ty);
-              ctx.restore();
-            }
-            cx += ctx.measureText(run.text).width;
+          ctx.font = run.font;
+          ctx.fillStyle = run.fill;
+          var ty = op.y + (run.dy || 0);
+          ctx.fillText(run.text, cx, ty);
+          if (run.strokeWidth) {
+            ctx.save();
+            ctx.strokeStyle = run.fill;
+            ctx.lineWidth = run.strokeWidth;
+            ctx.lineJoin = "round";
+            ctx.strokeText(run.text, cx, ty);
+            ctx.restore();
           }
+          cx += ctx.measureText(run.text).width;
         }
-        ctx.textBaseline = "alphabetic";
       } else if (op.t === "logo") {
         if (logoImg && logoImg.naturalWidth > 0) {
           var lw = op.w;
@@ -3839,6 +3935,10 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
           }
           ctx.save();
           ctx.globalAlpha = op.alpha;
+          if (op.radius) {
+            cardRoundRect(ctx, lx, ly, lw, lh, op.radius);
+            ctx.clip();
+          }
           ctx.drawImage(logoImg, lx, ly, lw, lh);
           ctx.restore();
         }
