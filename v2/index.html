@@ -55,6 +55,7 @@
         --line-deep: #0c4a6e;
         --fill: rgba(20, 99, 143, 0.075);
         --slack: rgba(20, 99, 143, 0.07);
+        --mazume: rgba(124, 92, 168, 0.095);
         --gold: #a67c0a;
         --gold-ink: #7d5e06;
         --sunrise: #1d7fa8;
@@ -108,15 +109,16 @@
         --bg: #0a1720;
         --surface: #122631;
         --surface-2: #1d3644;
-        --ink: #ecf4f7;
-        --ink-2: #c2d9e2;
-        --dim: #a5becb;
-        --border: #35586b;
-        --border-soft: #23404f;
+        --ink: #d2dfe5;
+        --ink-2: #a6bcc6;
+        --dim: #889fab;
+        --border: #2d4c5d;
+        --border-soft: #203b49;
         --line: #5cabda;
         --line-deep: #93d0ee;
         --fill: rgba(92, 171, 218, 0.13);
         --slack: rgba(92, 171, 218, 0.10);
+        --mazume: rgba(166, 134, 214, 0.13);
         --gold: #d3a92f;
         --gold-ink: #e8cd77;
         --sunrise: #5fb9e3;
@@ -126,8 +128,8 @@
         --prob-low: #e6c01c;
         --prob-minor: #93a9b4;
         --cond-ok: #4cc07c;
-        --sel-ring: #ecf4f7;
-        --grid-line: rgba(190, 220, 235, 0.045);
+        --sel-ring: #d2dfe5;
+        --grid-line: rgba(165, 195, 210, 0.036);
         --on-ink: #0c1a23;
         --on-ink-dim: #324e5c;
         --gold-tint: rgba(232, 205, 119, 0.10);
@@ -143,10 +145,10 @@
         --gauge-zone-normal: rgba(72, 169, 204, 0.30);
         --gauge-zone-mid: rgba(230, 146, 44, 0.50);
         --gauge-zone-high: rgba(223, 91, 74, 0.42);
-        --gauge-tick-major: #9ab9c8;
-        --gauge-tick-minor: #48697a;
-        --gauge-tick-num: #9ebbc9;
-        --gauge-dot-core: #f2f8fa;
+        --gauge-tick-major: #7e9aa9;
+        --gauge-tick-minor: #3c5868;
+        --gauge-tick-num: #889fab;
+        --gauge-dot-core: #d2dfe5;
         --gauge-dot-halo: #122631;
       }
       * { box-sizing: border-box; }
@@ -325,7 +327,9 @@
       .date-toprow { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; width: 100%; }
       .date-titles { min-width: 0; max-width: 100%; }
       .head-tools { display: flex; align-items: center; gap: 8px; flex: none; flex-wrap: wrap; max-width: 100%; }
+      .hour-tools { display: inline-flex; align-items: center; gap: 6px; flex: none; }
       @media (max-width: 599px) {
+        .head-tools { width: 100%; justify-content: space-between; flex-wrap: nowrap; gap: 6px; }
       }
       /* 切り取りカードの生成ボタン：ステッパーと並ぶ静かな計器ボタン */
       .card-btn {
@@ -333,7 +337,7 @@
         border: 1px solid var(--border); border-radius: var(--radius-s);
         background: var(--surface); color: var(--ink-2);
         font-size: 12px; font-weight: 700; letter-spacing: 0.06em;
-        cursor: pointer; white-space: nowrap;
+        cursor: pointer; white-space: nowrap; flex: none;
         transition: background 120ms ease-out, color 120ms ease-out, border-color 120ms ease-out, opacity 110ms ease-out;
       }
       .card-btn:disabled { opacity: 0.35; cursor: default; }
@@ -342,6 +346,30 @@
         .card-btn:hover:not(:disabled) { background: var(--surface-2); color: var(--ink); }
       }
       .card-btn:active:not(:disabled) { background: var(--surface-2); border-color: var(--line); opacity: 0.86; }
+      /* 日の出（最も近い正時）へ1タップ移動するコンパクトなマズメボタン */
+      .mazume-btn {
+        min-height: 44px; padding: 4px 8px;
+        border: 1px solid var(--border); border-radius: var(--radius-s);
+        background: var(--surface); color: var(--ink-2);
+        font-size: 11.5px; font-weight: 700; letter-spacing: 0.03em; line-height: 1;
+        cursor: pointer; white-space: nowrap; flex: none;
+        transition: background 120ms ease-out, color 120ms ease-out, border-color 120ms ease-out, opacity 110ms ease-out;
+      }
+      .mazume-btn[aria-pressed="true"] {
+        border-color: color-mix(in srgb, var(--sunrise) 55%, var(--border));
+        background: color-mix(in srgb, var(--sunrise) 9%, var(--surface));
+        color: var(--sunrise);
+      }
+      .mazume-btn:disabled { opacity: 0.35; cursor: default; }
+      .mazume-btn:disabled:active { background: var(--surface); }
+      @media (hover: hover) and (pointer: fine) {
+        .mazume-btn:hover:not(:disabled) { background: var(--surface-2); color: var(--ink); }
+        .mazume-btn[aria-pressed="true"]:hover:not(:disabled) {
+          background: color-mix(in srgb, var(--sunrise) 14%, var(--surface));
+          color: var(--sunrise);
+        }
+      }
+      .mazume-btn:active:not(:disabled) { background: var(--surface-2); border-color: var(--line); opacity: 0.86; }
       /* 時刻ステッパー：日付見出しと一体の計器として読めるよう、
          テーマ切替と同じ細罫セグメントの体裁にする（2026-12-09
          本人希望の洗練）。個別の箱ボタンは廃し、細罫の枠と区切り線
@@ -990,6 +1018,35 @@
         display: inline-block; margin-left: 6px;
         font-size: 11.5px; font-weight: 500; color: var(--dim);
       }
+      .offline-prep-row {
+        display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px;
+        margin: -2px 0 8px; min-height: 26px;
+      }
+      .offline-prep-btn {
+        display: inline-flex; align-items: center; justify-content: center;
+        min-height: 26px; padding: 2px 9px; margin: 0;
+        border: 1px solid var(--border); border-radius: 3px;
+        background: var(--surface); color: var(--ink-2);
+        font-size: 11.5px; font-weight: 700; letter-spacing: 0.04em; line-height: 1.2;
+        cursor: pointer; white-space: nowrap; flex: none;
+        transition: background 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out, opacity 110ms ease-out;
+      }
+      @media (hover: hover) and (pointer: fine) {
+        .offline-prep-btn:hover:not(:disabled) { background: var(--surface-2); border-color: var(--line); color: var(--ink); }
+      }
+      .offline-prep-btn:active:not(:disabled) { background: var(--surface-2); border-color: var(--line); color: var(--ink); opacity: 0.85; }
+      .offline-prep-btn:disabled { opacity: 0.55; cursor: default; }
+      .offline-prep-status {
+        display: inline-flex; align-items: center; gap: 5px;
+        font-size: 11.5px; font-weight: 500; color: var(--dim); line-height: 1.35;
+        min-width: 0;
+      }
+      .offline-prep-status.is-ready { color: var(--ink-2); font-weight: 600; }
+      .offline-prep-status.is-error { color: var(--alert-caution-ink); }
+      .offline-prep-dot {
+        display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+        background: var(--cond-ok); flex: none;
+      }
       .cond-fetched {
         display: inline-block; white-space: nowrap;
       }
@@ -1121,6 +1178,13 @@
         text-anchor: middle;
         font-variant-numeric: tabular-nums;
       }
+      .wave-gauge-svg .wg-trend {
+        font-family: var(--font-sans);
+        font-size: 10px;
+        font-weight: 600;
+        fill: var(--dim);
+      }
+      .wave-gauge-svg .wg-trend.is-flat { opacity: 0.72; }
       .wave-gauge-svg .wg-scale {
         font-family: var(--font-sans);
         font-size: 9.5px;
@@ -1156,9 +1220,21 @@
       @media (max-width: 385px) { .metric { padding: 9px 10px 10px; } }
       .metric .m-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 2px 6px; min-width: 0; }
       .metric .m-label { font-size: 12.5px; font-weight: 700; color: var(--ink-2); }
+      .trend-arr {
+        display: inline-block;
+        margin-left: 4px;
+        font-size: 10.5px;
+        font-weight: 600;
+        line-height: 1;
+        color: var(--dim);
+        vertical-align: 0.04em;
+      }
+      .trend-arr.is-flat { opacity: 0.72; }
       .metric .m-value { font-size: 21px; font-weight: 700; margin-top: 3px; line-height: 1.25; font-variant-numeric: tabular-nums; overflow-wrap: break-word; }
       .metric .m-value small { font-size: 12px; color: var(--dim); font-weight: 500; margin-left: 2px; }
       .metric .m-sub { font-size: 12.5px; color: var(--ink-2); margin-top: 2px; overflow-wrap: break-word; }
+      .metric .m-meta { font-size: 11.5px; color: var(--dim); margin-top: 2px; line-height: 1.35; font-variant-numeric: tabular-nums; white-space: nowrap; overflow-wrap: break-word; }
+      @media (max-width: 385px) { .metric .m-meta { font-size: 11px; } }
       .metric .m-details { margin-top: 7px; border-top: 1px solid var(--border-soft); padding-top: 6px; font-size: 12px; color: var(--dim); line-height: 1.55; font-variant-numeric: tabular-nums; overflow-wrap: break-word; }
       .metric.metric-sun .m-value { font-size: clamp(14.5px, 4.1vw, 19px); white-space: nowrap; letter-spacing: -0.02em; }
       .metric.metric-sun .sun-pair { display: inline-flex; align-items: baseline; white-space: nowrap; }
@@ -1388,7 +1464,7 @@
       }
       @media (prefers-color-scheme: dark) {
         .widget-view {
-          --w-bg: #10222d; --w-ink: #f2f7f9; --w-dim: #9db4bf; --w-deep: #9fd3ea; --w-gold: #e3c878; --w-line: #7db8d9;
+          --w-bg: #10222d; --w-ink: #d2dfe5; --w-dim: #889fab; --w-deep: #9fd3ea; --w-gold: #e3c878; --w-line: #7db8d9;
         }
       }
       .widget-view .w-label { font-size: 11.5px; font-weight: 700; color: var(--w-dim); letter-spacing: 0.1em; white-space: nowrap; overflow: hidden; }
@@ -1409,7 +1485,7 @@
       html[data-hatch-size="medium"] .widget-view .w-sub { display: none; }
       html[data-hatch-size="watch"] .widget-view, html[data-hatch-size="watch_round"] .widget-view {
         align-items: center; text-align: center; justify-content: center;
-        --w-bg: #10222d; --w-ink: #f2f7f9; --w-dim: #9db4bf; --w-deep: #9fd3ea; --w-gold: #e3c878; --w-line: #7db8d9;
+        --w-bg: #10222d; --w-ink: #d2dfe5; --w-dim: #889fab; --w-deep: #9fd3ea; --w-gold: #e3c878; --w-line: #7db8d9;
       }
       html[data-hatch-size="watch_round"] .widget-view { border-radius: 50%; }
       html[data-hatch-size="watch"] .widget-view .w-curve, html[data-hatch-size="watch_round"] .widget-view .w-curve,
@@ -1562,6 +1638,107 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
   .sw-update-bar { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
 }
 
+/* ===== 画面右下の小さめ半透明「↑」トップ復帰ボタン（300px以上スクロールで表示） ===== */
+.scroll-top-btn {
+  position: fixed;
+  right: max(12px, env(safe-area-inset-right, 0px));
+  bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+  z-index: 25;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--border) 82%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 74%, transparent);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  color: var(--ink-2);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0.84;
+  box-shadow: 0 2px 8px rgba(16, 34, 45, 0.12);
+  transition: opacity 140ms ease-out, background 120ms ease-out, color 120ms ease-out;
+}
+.scroll-top-btn[hidden] { display: none; }
+html[data-hatch-view="widget"] .scroll-top-btn { display: none; }
+:root[data-theme="dark"] .scroll-top-btn {
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.36);
+}
+@media (hover: hover) and (pointer: fine) {
+  .scroll-top-btn:hover { opacity: 1; background: var(--surface); color: var(--ink); }
+}
+.scroll-top-btn:active { opacity: 1; background: var(--surface-2); color: var(--ink); }
+@media (min-width: 900px) {
+  .scroll-top-btn {
+    right: max(18px, env(safe-area-inset-right, 0px));
+    bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* ===== tabular-nums across all numeric displays & mazume shading bands ===== */
+.date-title,
+.hour-step-val,
+.date-input,
+.sea-target-time,
+.offline-prep-row,
+.cond-status,
+.danger-alert,
+.primary .p-time,
+.primary .p-height,
+.primary .p-count,
+.primary .p-sub,
+.chip,
+.chip b,
+.gauge-wrap,
+.wave-gauge-svg text,
+.wave-gauge-svg tspan,
+.gauge-scale,
+.gauge-center .g-value,
+.gauge-center .g-cap,
+.swell-box .sw-main,
+.swell-box .sw-sub,
+.metric,
+.metric .m-value,
+.metric .m-sub,
+.metric .m-meta,
+.metric .m-details,
+.metric .m-tide,
+.m-tide .mt-time,
+.m-tide .mt-h,
+.metric-tide-ref .m-tide-ref-body,
+.chart-head .scope,
+svg.tide text,
+.readout,
+.readout .r-time,
+.readout .r-height,
+.readout .r-next,
+.readout .r-hint,
+.prob-breakdown,
+.best-col .b-rank,
+.best-col .b-time,
+.best-col .b-dur,
+.hour-row,
+.hour-row .h-time,
+.hour-row .h-main,
+.hour-row .h-swell,
+.hour-row .h-wind,
+.hour-row .h-line3,
+.widget-view .w-time,
+.widget-view .w-height,
+.widget-view .w-count,
+.widget-view .w-sub {
+  font-variant-numeric: tabular-nums;
+}
+svg.tide .tide-mazume-band {
+  fill: var(--mazume);
+  pointer-events: none;
+}
+
 </style>
     
 
@@ -1623,10 +1800,13 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
             </div>
             <div class="head-tools">
               <button class="card-btn" id="cardBtn" type="button">カードを作る</button>
-              <div class="hour-stepper" role="group" aria-label="要約チップの時刻の切り替え">
-                <button class="hour-step-btn" id="hourPrev" type="button" aria-label="時刻を1時間戻す" title="時刻を1時間戻す"><span class="arr">‹</span></button>
-                <span class="hour-step-val tnum" id="hourStepVal">—</span>
-                <button class="hour-step-btn" id="hourNext" type="button" aria-label="時刻を1時間進める" title="時刻を1時間進める"><span class="arr">›</span></button>
+              <div class="hour-tools">
+                <button class="mazume-btn" id="mazumeBtn" type="button" aria-pressed="false" aria-label="日の出時刻へ移動" title="日の出時刻へ移動">マズメ</button>
+                <div class="hour-stepper" role="group" aria-label="要約チップの時刻の切り替え">
+                  <button class="hour-step-btn" id="hourPrev" type="button" aria-label="時刻を1時間戻す" title="時刻を1時間戻す"><span class="arr">‹</span></button>
+                  <span class="hour-step-val tnum" id="hourStepVal">—</span>
+                  <button class="hour-step-btn" id="hourNext" type="button" aria-label="時刻を1時間進める" title="時刻を1時間進める"><span class="arr">›</span></button>
+                </div>
               </div>
             </div>
           </div>
@@ -1679,6 +1859,7 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
 <div class="danger-alert" id="dangerAlert" role="alert" hidden></div>
       <section class="panel" aria-label="海況パネル">
           <div class="panel-head"><div class="panel-head-main"><h2>海況</h2><span class="sea-target-time tnum" id="seaTargetTime" hidden></span></div><span class="reg">Sea Conditions</span></div>
+          <div class="offline-prep-row" id="offlinePrepRow"><button type="button" class="offline-prep-btn" id="offlinePrepBtn" title="選択中の拠点の最新48時間分を取得して端末に保存">オフライン準備</button><span class="offline-prep-status tnum" id="offlinePrepStatus" role="status" aria-live="polite">48時間分を端末保存</span></div>
           <p class="cond-status" id="condStatus"><span class="load-dot" aria-hidden="true"></span>海況を取得しています…</p>
           <div class="cond-loading" id="condLoading" aria-hidden="true">
             <div class="sea-hero">
@@ -1872,6 +2053,7 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
       <button class="today-btn" id="todayBtn" type="button">今日</button>
       <button class="step-btn" id="nextBtn" type="button" aria-label="翌日"><span class="arr">›</span></button>
     </nav>
+    <button type="button" class="scroll-top-btn" id="scrollTopBtn" aria-label="最上部へ戻る" title="最上部へ戻る" hidden>↑</button>
 
     <div class="info-modal" id="infoModal" hidden>
       <div class="info-sheet" role="dialog" aria-modal="true" aria-labelledby="infoModalTitle">
@@ -2151,6 +2333,9 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
           var cacheKey = null;
           var staleEntry = null;
           try {
+            if (init && (init.cache === "no-store" || init.cache === "reload")) {
+              return origFetch(input, init);
+            }
             cacheKey = getOpenMeteoGetUrl(input, init);
             if (!cacheKey) return origFetch(input, init);
 
@@ -2320,7 +2505,7 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
   }
 
   function setControlsLocked(locked) {
-    var ids = ["hourPrev", "hourNext", "cardBtn"];
+    var ids = ["hourPrev", "hourNext", "mazumeBtn", "cardBtn"];
     for (var i = 0; i < ids.length; i++) {
       var el = byId(ids[i]);
       if (!el) continue;
@@ -2534,7 +2719,7 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
     return "normal";
   }
 
-  function buildMarineWaveGaugeSvg(numText, numVal, timeText, scaleText) {
+  function buildMarineWaveGaugeSvg(numText, numVal, timeText, scaleText, waveTrend) {
     var cx = 100;
     var cy = 100;
     var startDeg = 150;   // 8 o'clock (0m)
@@ -2614,11 +2799,19 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
       '</text>'
     );
 
-    // Lower open-arch caption area: existing time label + full-scale label
+    // Lower open-arch caption area: existing time label + subtle 3h trend arrow + full-scale label
     if (timeText) {
-      parts.push('<text class="wg-time" x="' + cx + '" y="149">' + escHtml(timeText) + '</text>');
+      parts.push(
+        '<text class="wg-time" x="' + cx + '" y="149">' +
+        escHtml(timeText) +
+        (waveTrend ? '<tspan class="wg-trend is-' + escHtml(waveTrend.dir) + '" dx="4">' + escHtml(waveTrend.glyph) + '</tspan>' : '') +
+        '</text>'
+      );
       parts.push('<text class="wg-scale" x="' + cx + '" y="166">' + escHtml(scaleText) + '</text>');
     } else {
+      if (waveTrend) {
+        parts.push('<text class="wg-trend is-' + escHtml(waveTrend.dir) + '" x="' + cx + '" y="143" text-anchor="middle">' + escHtml(waveTrend.glyph) + '</text>');
+      }
       parts.push('<text class="wg-scale" x="' + cx + '" y="157">' + escHtml(scaleText) + '</text>');
     }
 
@@ -2661,10 +2854,13 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
         if (!numText) numText = "—";
         var numVal = /^-?\d+(?:\.\d+)?$/.test(numText) ? parseFloat(numText) : NaN;
         var timeText = capEl ? (capEl.textContent || "").trim() : "";
+        var waveTrend = (gw.dataset.waveTrend && gw.dataset.waveTrendGlyph)
+          ? { dir: gw.dataset.waveTrend, glyph: gw.dataset.waveTrendGlyph }
+          : null;
 
         gw.innerHTML =
           '<div class="gauge-dial">' +
-          buildMarineWaveGaugeSvg(numText, numVal, timeText, scaleText) +
+          buildMarineWaveGaugeSvg(numText, numVal, timeText, scaleText, waveTrend) +
           '</div>';
       }
     }
@@ -2874,6 +3070,107 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
     condBody.insertBefore(div, condBody.firstChild);
   }
 
+  // 3時間後目安トレンドの閾値（判定ではなく傾向の目安表示用）
+  var WAVE_TREND_THRESHOLD = 0.15; // m
+  var WIND_TREND_THRESHOLD = 1.5;  // m/s
+  var TREND_HORIZON_HOURS = 3;
+
+  function computeMetricTrend(series, nextSeries, selH, key, threshold) {
+    if (!Array.isArray(series) || !isFiniteNum(selH)) return null;
+    var curRow = series[selH];
+    if (!curRow || !isFiniteNum(curRow[key])) return null;
+    var futureVal = null;
+    for (var off = TREND_HORIZON_HOURS; off >= 2; off--) {
+      var h = selH + off;
+      var targetRow = (h < 24)
+        ? series[h]
+        : (Array.isArray(nextSeries) ? nextSeries[h - 24] : null);
+      if (targetRow && isFiniteNum(targetRow[key])) {
+        futureVal = targetRow[key];
+        break;
+      }
+    }
+    if (!isFiniteNum(futureVal)) return null;
+    var diff = Math.round((futureVal - curRow[key]) * 10000) / 10000;
+    if (diff >= threshold) return { dir: "up", glyph: "↗", label: "上昇" };
+    if (diff <= -threshold) return { dir: "down", glyph: "↘", label: "低下" };
+    return { dir: "flat", glyph: "→", label: "横ばい" };
+  }
+
+  function getDisplayedSunriseHour(bundle) {
+    var b = bundle;
+    if (b === undefined && state.data && typeof currentBundle === "function") {
+      try { b = currentBundle(); } catch (e) { b = null; }
+    }
+    var sr = (b && b.input && b.input._sun && b.input._sun.sun0) ? b.input._sun.sun0.sunrise : null;
+    if (isFiniteNum(sr)) {
+      return Math.max(0, Math.min(23, Math.round(sr / 60)));
+    }
+    var chip = document.querySelector("#dateMeta .sun-up");
+    if (chip) {
+      var m = /(\d{1,2}):(\d{2})/.exec(chip.textContent || "");
+      if (m) {
+        var mins = parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+        return Math.max(0, Math.min(23, Math.round(mins / 60)));
+      }
+    }
+    return null;
+  }
+
+  function syncMazumeBtn(bundle) {
+    var btn = byId("mazumeBtn");
+    if (!btn) return;
+    if (btn.getAttribute("data-net-lock") === "1" || !state.data || state.loadError) {
+      btn.disabled = true;
+      btn.setAttribute("aria-pressed", "false");
+      return;
+    }
+    var series = (typeof daySeries === "function") ? daySeries(state.date) : null;
+    var hasSeries = Array.isArray(series) && series.length > 0;
+    var srHour = hasSeries ? getDisplayedSunriseHour(bundle) : null;
+    if (!hasSeries || srHour === null || !series[srHour]) {
+      btn.disabled = true;
+      btn.setAttribute("aria-pressed", "false");
+      btn.setAttribute("aria-label", "日の出時刻へ移動");
+      btn.title = "日の出時刻へ移動";
+      return;
+    }
+    var curHour = (typeof selectedChipHour === "function") ? selectedChipHour(series) : null;
+    var isActive = isFiniteNum(curHour) && curHour === srHour;
+    btn.disabled = false;
+    btn.setAttribute("aria-pressed", isActive ? "true" : "false");
+    var label = "日の出頃（" + srHour + "時）へ移動";
+    btn.setAttribute("aria-label", label);
+    btn.title = label;
+  }
+
+  function jumpToMazumeHour() {
+    if (!state.data || state.loadError) return;
+    var series = (typeof daySeries === "function") ? daySeries(state.date) : null;
+    if (!Array.isArray(series) || !series.length) return;
+    var bundle = (typeof currentBundle === "function") ? currentBundle() : undefined;
+    var srHour = getDisplayedSunriseHour(bundle);
+    if (srHour === null || !series[srHour]) return;
+    state.chipHour = srHour;
+    if (typeof chipHourKey === "function") state.chipHourKey = chipHourKey();
+    if (typeof window.renderHeader === "function") window.renderHeader(bundle);
+    if (typeof window.renderSea === "function") window.renderSea(bundle);
+    syncMazumeBtn(bundle);
+  }
+
+  // Feels-like temperature (humidity is not fetched, so use Wind Chill for T <= 10 C & v >= 1.3 m/s)
+  function computeFeelsLike(airTemp, windSpeedMs) {
+    if (!isFiniteNum(airTemp)) return null;
+    var fl = airTemp;
+    if (airTemp <= 10 && isFiniteNum(windSpeedMs) && windSpeedMs >= 1.3 - 1e-9) {
+      var vKmh = windSpeedMs * 3.6;
+      var vPow = Math.pow(vKmh, 0.16);
+      fl = 13.12 + 0.6215 * airTemp - 11.37 * vPow + 0.3965 * airTemp * vPow;
+    }
+    if (Math.abs(fl) < 0.05) fl = 0;
+    return fl;
+  }
+
   function renderSeaSynced(bundle) {
     if (bundle === undefined && state.data && typeof currentBundle === "function") {
       bundle = currentBundle();
@@ -2884,6 +3181,7 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
 
     if (state.loadError || !state.data) {
       updateSeaTargetTime(null, null, false);
+      syncMazumeBtn(null);
       if (condStatus) condStatus.textContent = getErrorMessage();
       if (condBody) condBody.hidden = true;
       return;
@@ -2893,6 +3191,14 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
     var hasSeries = Array.isArray(series) && series.length > 0;
     var selH = (hasSeries && typeof selectedChipHour === "function") ? selectedChipHour(series) : null;
     var row = (hasSeries && isFiniteNum(selH) && series[selH]) ? series[selH] : null;
+    var nextSeries = (hasSeries && isFiniteNum(selH) && selH + TREND_HORIZON_HOURS >= 24 &&
+      typeof DATALIB !== "undefined" && DATALIB && typeof DATALIB.shiftDate === "function")
+      ? daySeries(DATALIB.shiftDate(state.date, 1))
+      : null;
+    var waveTrend = computeMetricTrend(series, nextSeries, selH, "wave", WAVE_TREND_THRESHOLD);
+    var windTrend = computeMetricTrend(series, nextSeries, selH, "windSpeed", WIND_TREND_THRESHOLD);
+
+    syncMazumeBtn(bundle);
 
     var seaOnly = (typeof isSeaOnly === "function") ? isSeaOnly() : (state.spot !== "base" && state.spot !== "mouth");
     var spotHtml = escHtml(spotName) + (seaOnly ? '<span class="sea-only-tag">海況のみ</span>' : "");
@@ -2919,12 +3225,22 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
       var gSvg = (waveVal !== null && typeof gaugeSvg === "function")
         ? gaugeSvg(waveVal)
         : '<svg aria-hidden="true"><text>フルスケール 5m</text></svg>';
+      if (waveTrend) {
+        gw.dataset.waveTrend = waveTrend.dir;
+        gw.dataset.waveTrendGlyph = waveTrend.glyph;
+      } else {
+        delete gw.dataset.waveTrend;
+        delete gw.dataset.waveTrendGlyph;
+      }
       gw.innerHTML =
         gSvg +
         '<div class="gauge-center"><div class="reg">Wave</div><div class="g-value">' +
         (waveVal !== null ? waveVal.toFixed(2) + "<small>m</small>" : "—") +
         '</div><div class="g-cap">' + escHtml(gCap) + "</div></div>";
-      gw.setAttribute("aria-label", "波高ゲージ " + (waveVal !== null ? waveVal.toFixed(2) + "メートル" : "データなし"));
+      gw.setAttribute("aria-label",
+        "波高ゲージ " + (waveVal !== null ? waveVal.toFixed(2) + "メートル" : "データなし") +
+        (waveTrend ? "（今後約3時間の目安：" + waveTrend.label + "）" : "")
+      );
     }
 
     // 2. Swell (selected date & hour)
@@ -2979,11 +3295,25 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
     var pressVal = (row && isFiniteNum(row.pressure)) ? (Math.round(row.pressure) + "<small>hPa</small>") : "—";
     var pressDetails = hasSeries ? maxMinLine(series, "pressure", "hPa", "最高", "最低", 0) : "";
 
-    // 6. Precipitation probability (selected hour % + selected date total & max)
+    // 6. Precipitation probability (selected hour % + selected date total, past 48h rain & max)
+    var input = (bundle && bundle.input) ? bundle.input : null;
+    var rainInput = input;
+    if (!rainInput && state.data && typeof currentBundle === "function") {
+      try {
+        var rainBundle = currentBundle();
+        if (rainBundle && rainBundle.input) rainInput = rainBundle.input;
+      } catch (e) {}
+    }
+    var rainPrev48 = (rainInput && Array.isArray(rainInput.days) && rainInput.days[0] && isFiniteNum(rainInput.days[0].rainPrev48))
+      ? rainInput.days[0].rainPrev48
+      : null;
     var precipVal = (row && isFiniteNum(row.precipProb))
       ? (Math.round(row.precipProb) + "<small>%</small>")
       : "—<small>%</small>";
     var precipSub = "日合計 —";
+    var precipMeta = isFiniteNum(rainPrev48)
+      ? ('過去48h雨量 <span class="tnum">' + rainPrev48.toFixed(1) + "mm</span>")
+      : "";
     var precipDetails = "";
     if (hasSeries) {
       var pProbMax = null, pAmtMax = null, pSum = 0, pHasAmt = false;
@@ -3007,8 +3337,12 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
         (pAmtMax ? ("1時間最大 " + pAmtMax.v.toFixed(1) + "mm・" + pAmtMax.h + "時") : "");
     }
 
-    // 7. Air temp (selected hour + selected date max/min)
+    // 7. Air temp (selected hour + feels-like + selected date max/min)
     var airVal = (row && isFiniteNum(row.airTemp)) ? (row.airTemp.toFixed(1) + "<small>℃</small>") : "—";
+    var feelsVal = row ? computeFeelsLike(row.airTemp, row.windSpeed) : null;
+    var airMeta = isFiniteNum(feelsVal)
+      ? ('体感 <span class="tnum">' + feelsVal.toFixed(1) + "℃</span>")
+      : "";
     var airDetails = hasSeries ? maxMinLine(series, "airTemp", "℃", "最高", "最低", 1) : "";
 
     // 8. Ocean current (selected hour)
@@ -3017,7 +3351,6 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
       : "—";
 
     // 9. Daily-unit cards (Tide, Sun, Mean Tide / Deviation)
-    var input = (bundle && bundle.input) ? bundle.input : null;
     var sun0 = (input && input._sun) ? input._sun.sun0 : null;
     var tideCard = null;
     if (input && typeof dayExtrema === "function") {
@@ -3048,11 +3381,11 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
     }
 
     var cards = [
-      { label: "風", reg: "Wind", value: windVal, details: windDetails },
+      { label: "風", reg: "Wind", trend: windTrend, value: windVal, details: windDetails },
       { label: "水温", reg: "Water", value: sstVal, details: sstDetails },
       { label: "気圧", reg: "Press", value: pressVal, details: pressDetails },
-      { label: "降水確率", reg: "Precip", value: precipVal, sub: precipSub, details: precipDetails },
-      { label: "気温", reg: "Air", value: airVal, details: airDetails },
+      { label: "降水確率", reg: "Precip", value: precipVal, sub: precipSub, meta: precipMeta, details: precipDetails },
+      { label: "気温", reg: "Air", value: airVal, meta: airMeta, details: airDetails },
       { label: "海流", reg: "Current", value: curVal, sub: "この地点の流れ（モデル値）" }
     ];
     if (tideCard) cards.push(tideCard);
@@ -3068,9 +3401,15 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
                 t.time + '</span><span class="mt-h tnum">' + t.h + '</span></div>';
             }).join("") : '<div class="m-value">—</div>') + "</div>")
           : ('<div class="m-value">' + c.value + "</div>");
+        var trendHtml = c.trend
+          ? ('<span class="trend-arr is-' + escHtml(c.trend.dir) + '" title="今後約3時間の目安：' +
+            escHtml(c.trend.label) + '" aria-label="今後約3時間の目安：' +
+            escHtml(c.trend.label) + '">' + escHtml(c.trend.glyph) + "</span>")
+          : "";
         return '<div class="metric"><div class="m-head"><span class="m-label">' + c.label +
-          '</span><span class="reg">' + c.reg + "</span></div>" + bodyHtml +
+          trendHtml + '</span><span class="reg">' + c.reg + "</span></div>" + bodyHtml +
           (c.sub ? '<div class="m-sub">' + c.sub + "</div>" : "") +
+          (c.meta ? '<div class="m-meta">' + c.meta + "</div>" : "") +
           (c.details ? '<div class="m-details">' + c.details + "</div>" : "") +
           "</div>";
       }).join("");
@@ -3672,6 +4011,535 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
     }
   }
 
+  // ---- Offline preparation (explicit 48h fetch & IndexedDB storage per spot) ----
+  var OFFLINE_PREP_DB = "tideread-offline-prep-v1";
+  var OFFLINE_PREP_STORE = "spots";
+  var OFFLINE_PREP_LS_PREFIX = "tideread.offlinePrep.v1:";
+  var OFFLINE_PREP_SPOT_KEYS = ["base", "mouth", "kodomari", "hirataki", "shitamae", "ajigasawa"];
+  var OFFLINE_PREP_COORDS = {
+    base:      { lat: 41.015224, lon: 140.321011 },
+    mouth:     { lat: 41.03,     lon: 140.33 },
+    kodomari:  { lat: 41.13,     lon: 140.22 },
+    hirataki:  { lat: 40.95,     lon: 140.29 },
+    shitamae:  { lat: 41.09,     lon: 140.17 },
+    ajigasawa: { lat: 40.78,     lon: 140.22 }
+  };
+  var OFFLINE_PREP_SOUTH = { lat: 40.65, lon: 139.85 };
+  var OFFLINE_PREP_MARINE_FIELDS = [
+    "wave_height", "swell_wave_height", "swell_wave_period", "swell_wave_direction",
+    "sea_surface_temperature", "ocean_current_velocity", "ocean_current_direction"
+  ];
+  var OFFLINE_PREP_WX_FIELDS = [
+    "wind_speed_10m", "wind_direction_10m", "temperature_2m", "pressure_msl",
+    "precipitation_probability", "precipitation"
+  ];
+  var OFFLINE_PREP_DAILY_FIELDS = ["sunrise", "sunset"];
+  var OFFLINE_PREP_SOUTH_FIELDS = ["ocean_current_velocity", "ocean_current_direction"];
+
+  var offlinePrepDbPromise = null;
+  var offlinePrepRecords = Object.create(null);
+  var offlinePrepLoaded = false;
+  var offlinePrepNeedsHydrate = false;
+  var offlinePrepBusySpot = null;
+  var offlinePrepError = "";
+  var lastSyncedPrepSpot = null;
+
+  function openOfflinePrepDb() {
+    if (offlinePrepDbPromise) return offlinePrepDbPromise;
+    if (typeof indexedDB === "undefined" || !indexedDB) {
+      offlinePrepDbPromise = Promise.resolve(null);
+      return offlinePrepDbPromise;
+    }
+    offlinePrepDbPromise = new Promise(function(resolve) {
+      try {
+        var req = indexedDB.open(OFFLINE_PREP_DB, 1);
+        req.onupgradeneeded = function() {
+          try {
+            var db = req.result;
+            if (!db.objectStoreNames.contains(OFFLINE_PREP_STORE)) {
+              db.createObjectStore(OFFLINE_PREP_STORE, { keyPath: "spot" });
+            }
+          } catch (e) {}
+        };
+        req.onsuccess = function() { resolve(req.result || null); };
+        req.onerror = function() { resolve(null); };
+        req.onblocked = function() { resolve(null); };
+      } catch (e) {
+        resolve(null);
+      }
+    });
+    return offlinePrepDbPromise;
+  }
+
+  function isValidOfflinePrepRec(rec) {
+    return !!(rec && typeof rec.spot === "string" && typeof rec.savedTs === "number" && isFinite(rec.savedTs) &&
+      rec.spotData && rec.spotData.marine && Array.isArray(rec.spotData.marine.time) &&
+      rec.spotData.wxHourly && Array.isArray(rec.spotData.wxHourly.time));
+  }
+
+  function readOfflinePrepFromLsFallback() {
+    var out = Object.create(null);
+    try {
+      for (var i = 0; i < OFFLINE_PREP_SPOT_KEYS.length; i++) {
+        var k = OFFLINE_PREP_SPOT_KEYS[i];
+        var raw = window.localStorage.getItem(OFFLINE_PREP_LS_PREFIX + k);
+        if (!raw) continue;
+        try {
+          var parsed = JSON.parse(raw);
+          if (isValidOfflinePrepRec(parsed)) out[k] = parsed;
+        } catch (e2) {}
+      }
+    } catch (e) {}
+    return out;
+  }
+
+  function loadAllOfflinePrepRecords() {
+    return openOfflinePrepDb().then(function(db) {
+      if (!db) return readOfflinePrepFromLsFallback();
+      return new Promise(function(resolve) {
+        try {
+          var tx = db.transaction(OFFLINE_PREP_STORE, "readonly");
+          var store = tx.objectStore(OFFLINE_PREP_STORE);
+          var req = store.getAll();
+          req.onsuccess = function() {
+            var list = Array.isArray(req.result) ? req.result : [];
+            var map = Object.create(null);
+            for (var i = 0; i < list.length; i++) {
+              if (isValidOfflinePrepRec(list[i])) map[list[i].spot] = list[i];
+            }
+            resolve(map);
+          };
+          req.onerror = function() { resolve(readOfflinePrepFromLsFallback()); };
+        } catch (e) {
+          resolve(readOfflinePrepFromLsFallback());
+        }
+      });
+    });
+  }
+
+  function persistOfflinePrepRecord(rec) {
+    return openOfflinePrepDb().then(function(db) {
+      if (!db) {
+        try {
+          window.localStorage.setItem(OFFLINE_PREP_LS_PREFIX + rec.spot, JSON.stringify(rec));
+          return true;
+        } catch (e) {
+          return false;
+        }
+      }
+      return new Promise(function(resolve) {
+        try {
+          var tx = db.transaction(OFFLINE_PREP_STORE, "readwrite");
+          tx.objectStore(OFFLINE_PREP_STORE).put(rec);
+          tx.oncomplete = function() { resolve(true); };
+          tx.onerror = function() {
+            try {
+              window.localStorage.setItem(OFFLINE_PREP_LS_PREFIX + rec.spot, JSON.stringify(rec));
+              resolve(true);
+            } catch (e2) {
+              resolve(false);
+            }
+          };
+          tx.onabort = function() { resolve(false); };
+        } catch (e) {
+          try {
+            window.localStorage.setItem(OFFLINE_PREP_LS_PREFIX + rec.spot, JSON.stringify(rec));
+            resolve(true);
+          } catch (e2) {
+            resolve(false);
+          }
+        }
+      });
+    });
+  }
+
+  function formatPrepTime(ts) {
+    var dt = new Date(ts);
+    if (isNaN(dt.getTime())) return "—";
+    return pad2(dt.getMonth() + 1) + "/" + pad2(dt.getDate()) + " " + pad2(dt.getHours()) + ":" + pad2(dt.getMinutes());
+  }
+
+  function formatJstIso(ts) {
+    var d = new Date(ts + 9 * 60 * 60 * 1000);
+    return d.getUTCFullYear() + "-" + pad2(d.getUTCMonth() + 1) + "-" + pad2(d.getUTCDate()) +
+      "T" + pad2(d.getUTCHours()) + ":" + pad2(d.getUTCMinutes()) + ":" + pad2(d.getUTCSeconds()) + "+09:00";
+  }
+
+  function getPrepTodayStr() {
+    if (typeof todayStr === "function") {
+      try {
+        var s = todayStr();
+        if (typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+      } catch (e) {}
+    }
+    var d = new Date(Date.now() + 9 * 60 * 60 * 1000);
+    return d.getUTCFullYear() + "-" + pad2(d.getUTCMonth() + 1) + "-" + pad2(d.getUTCDate());
+  }
+
+  function shiftPrepDate(ymd, deltaDays) {
+    if (typeof DATALIB !== "undefined" && DATALIB && typeof DATALIB.shiftDate === "function") {
+      try { return DATALIB.shiftDate(ymd, deltaDays); } catch (e) {}
+    }
+    var parts = String(ymd).split("-");
+    var ms = Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])) + deltaDays * 86400000;
+    var d = new Date(ms);
+    return d.getUTCFullYear() + "-" + pad2(d.getUTCMonth() + 1) + "-" + pad2(d.getUTCDate());
+  }
+
+  function makeEmptySpotData() {
+    return {
+      marine: {
+        time: [], wave_height: [], swell_wave_height: [], swell_wave_period: [],
+        swell_wave_direction: [], sea_surface_temperature: [],
+        ocean_current_velocity: [], ocean_current_direction: []
+      },
+      wxHourly: {
+        time: [], wind_speed_10m: [], wind_direction_10m: [], temperature_2m: [],
+        pressure_msl: [], precipitation_probability: [], precipitation: []
+      },
+      wxDaily: { time: [], sunrise: [], sunset: [] }
+    };
+  }
+
+  function makeEmptySouthData() {
+    return { time: [], ocean_current_velocity: [], ocean_current_direction: [] };
+  }
+
+  function buildMergedWxHourly(wxHourly, gfsHourly) {
+    var out = { time: Array.isArray(wxHourly.time) ? wxHourly.time.slice() : [] };
+    for (var i = 0; i < OFFLINE_PREP_WX_FIELDS.length; i++) {
+      var fk = OFFLINE_PREP_WX_FIELDS[i];
+      out[fk] = Array.isArray(wxHourly[fk]) ? wxHourly[fk].slice() : new Array(out.time.length);
+    }
+    if (gfsHourly && Array.isArray(gfsHourly.time) && Array.isArray(gfsHourly.precipitation_probability)) {
+      var gfsMap = Object.create(null);
+      for (var j = 0; j < gfsHourly.time.length; j++) {
+        var gv = gfsHourly.precipitation_probability[j];
+        if (gv != null) gfsMap[gfsHourly.time[j]] = gv;
+      }
+      var pp = out.precipitation_probability.slice();
+      for (var m = 0; m < out.time.length; m++) {
+        var hit = gfsMap[out.time[m]];
+        if (hit !== undefined) pp[m] = hit;
+        else if (pp[m] === undefined) pp[m] = null;
+      }
+      out.precipitation_probability = pp;
+    }
+    return out;
+  }
+
+  function pickSeriesFields(src, fields) {
+    var times = (src && Array.isArray(src.time)) ? src.time.slice() : [];
+    var out = { time: times };
+    for (var i = 0; i < fields.length; i++) {
+      var fk = fields[i];
+      if (src && Array.isArray(src[fk])) {
+        out[fk] = src[fk].slice();
+      } else {
+        var empty = new Array(times.length);
+        for (var j = 0; j < times.length; j++) empty[j] = null;
+        out[fk] = empty;
+      }
+    }
+    return out;
+  }
+
+  function mergeTimeSeries(existing, incoming, fields) {
+    if (!existing || !Array.isArray(existing.time) || existing.time.length === 0) {
+      return pickSeriesFields(incoming, fields);
+    }
+    if (!incoming || !Array.isArray(incoming.time) || incoming.time.length === 0) {
+      return existing;
+    }
+    var byTime = Object.create(null);
+    var order = [];
+    for (var i = 0; i < existing.time.length; i++) {
+      var t = existing.time[i];
+      if (!t) continue;
+      if (!byTime[t]) order.push(t);
+      var rec = {};
+      for (var f = 0; f < fields.length; f++) {
+        var fk = fields[f];
+        rec[fk] = Array.isArray(existing[fk]) ? existing[fk][i] : null;
+      }
+      byTime[t] = rec;
+    }
+    for (var j = 0; j < incoming.time.length; j++) {
+      var t2 = incoming.time[j];
+      if (!t2) continue;
+      var cur = byTime[t2];
+      if (!cur) {
+        cur = {};
+        byTime[t2] = cur;
+        order.push(t2);
+      }
+      for (var f2 = 0; f2 < fields.length; f2++) {
+        var fk2 = fields[f2];
+        var val = Array.isArray(incoming[fk2]) ? incoming[fk2][j] : undefined;
+        if (val !== undefined && (val !== null || cur[fk2] === undefined)) {
+          cur[fk2] = val;
+        }
+      }
+    }
+    order.sort();
+    var merged = { time: order };
+    for (var f3 = 0; f3 < fields.length; f3++) {
+      var fk3 = fields[f3];
+      var arr = new Array(order.length);
+      for (var k = 0; k < order.length; k++) {
+        var v = byTime[order[k]][fk3];
+        arr[k] = v === undefined ? null : v;
+      }
+      merged[fk3] = arr;
+    }
+    return merged;
+  }
+
+  function applyOfflinePrepRecordToState(rec) {
+    if (!isValidOfflinePrepRec(rec)) return false;
+    var hadData = !!state.data;
+    if (!state.data || typeof state.data !== "object") {
+      var spots = {};
+      for (var i = 0; i < OFFLINE_PREP_SPOT_KEYS.length; i++) {
+        var sk = OFFLINE_PREP_SPOT_KEYS[i];
+        spots[sk] = offlinePrepRecords[sk] ? offlinePrepRecords[sk].spotData : makeEmptySpotData();
+      }
+      state.data = {
+        fetchedAt: rec.savedAt || formatJstIso(rec.savedTs),
+        spots: spots,
+        south: rec.south || makeEmptySouthData()
+      };
+    } else {
+      if (!state.data.spots) state.data.spots = {};
+      var curSpot = state.data.spots[rec.spot];
+      state.data.spots[rec.spot] = {
+        marine: mergeTimeSeries(curSpot && curSpot.marine, rec.spotData.marine, OFFLINE_PREP_MARINE_FIELDS),
+        wxHourly: mergeTimeSeries(curSpot && curSpot.wxHourly, rec.spotData.wxHourly, OFFLINE_PREP_WX_FIELDS),
+        wxDaily: mergeTimeSeries(curSpot && curSpot.wxDaily, rec.spotData.wxDaily, OFFLINE_PREP_DAILY_FIELDS)
+      };
+      if (rec.south && Array.isArray(rec.south.time) && rec.south.time.length > 0) {
+        state.data.south = mergeTimeSeries(state.data.south, rec.south, OFFLINE_PREP_SOUTH_FIELDS);
+      }
+      var curTs = state.data.fetchedAt ? new Date(state.data.fetchedAt).getTime() : 0;
+      if (!isFinite(curTs) || rec.savedTs >= curTs) {
+        state.data.fetchedAt = rec.savedAt || formatJstIso(rec.savedTs);
+      }
+    }
+    if (!state.data.__mergedPrepTs) state.data.__mergedPrepTs = Object.create(null);
+    state.data.__mergedPrepTs[rec.spot] = rec.savedTs;
+    state.loadError = false;
+    if (state.cache && typeof state.cache.clear === "function") state.cache.clear();
+    return !hadData;
+  }
+
+  function mergeNewerOfflinePrepIfNeeded() {
+    if (!state.data) return false;
+    var rec = offlinePrepRecords[state.spot];
+    if (!isValidOfflinePrepRec(rec)) return false;
+    if (state.data.__mergedPrepTs && state.data.__mergedPrepTs[rec.spot] === rec.savedTs) return false;
+    var curTs = state.data.fetchedAt ? new Date(state.data.fetchedAt).getTime() : 0;
+    if (!isFinite(curTs) || rec.savedTs > curTs) {
+      applyOfflinePrepRecordToState(rec);
+      return true;
+    }
+    return false;
+  }
+
+  function tryHydrateFromOfflinePrep(shouldRender) {
+    if (state.data) return false;
+    if (!offlinePrepLoaded) {
+      offlinePrepNeedsHydrate = true;
+      return false;
+    }
+    var primary = offlinePrepRecords[state.spot] || null;
+    var latest = primary;
+    if (!latest) {
+      var keys = Object.keys(offlinePrepRecords);
+      for (var i = 0; i < keys.length; i++) {
+        var cand = offlinePrepRecords[keys[i]];
+        if (isValidOfflinePrepRec(cand) && (!latest || cand.savedTs > latest.savedTs)) {
+          latest = cand;
+        }
+      }
+    }
+    if (!latest) return false;
+    offlinePrepNeedsHydrate = false;
+    var spots = {};
+    var bestSouth = latest.south || null;
+    for (var j = 0; j < OFFLINE_PREP_SPOT_KEYS.length; j++) {
+      var sk = OFFLINE_PREP_SPOT_KEYS[j];
+      var r = offlinePrepRecords[sk];
+      if (isValidOfflinePrepRec(r)) {
+        spots[sk] = r.spotData;
+        if (!bestSouth && r.south) bestSouth = r.south;
+      } else {
+        spots[sk] = makeEmptySpotData();
+      }
+    }
+    state.data = {
+      fetchedAt: latest.savedAt || formatJstIso(latest.savedTs),
+      spots: spots,
+      south: bestSouth || makeEmptySouthData()
+    };
+    state.data.__mergedPrepTs = Object.create(null);
+    for (var k = 0; k < OFFLINE_PREP_SPOT_KEYS.length; k++) {
+      var sk2 = OFFLINE_PREP_SPOT_KEYS[k];
+      if (offlinePrepRecords[sk2]) state.data.__mergedPrepTs[sk2] = offlinePrepRecords[sk2].savedTs;
+    }
+    state.loadError = false;
+    if (state.cache && typeof state.cache.clear === "function") state.cache.clear();
+    if (shouldRender && typeof window.renderAll === "function") {
+      window.renderAll();
+    }
+    return true;
+  }
+
+  function syncOfflinePrepUI() {
+    var btn = byId("offlinePrepBtn");
+    var st = byId("offlinePrepStatus");
+    if (!btn || !st) return;
+    var spot = state.spot || "base";
+    if (lastSyncedPrepSpot !== spot) {
+      lastSyncedPrepSpot = spot;
+      offlinePrepError = "";
+    }
+    var rec = offlinePrepRecords[spot] || null;
+    var isBusy = offlinePrepBusySpot !== null;
+    btn.disabled = isBusy;
+    if (isBusy) btn.setAttribute("aria-busy", "true");
+    else btn.removeAttribute("aria-busy");
+    btn.textContent = isBusy ? "準備中…" : "オフライン準備";
+
+    st.classList.remove("is-ready", "is-error");
+    if (offlinePrepBusySpot === spot) {
+      st.innerHTML = '<span class="load-dot" aria-hidden="true"></span>最新48時間分を取得中…';
+      return;
+    }
+    if (offlinePrepError) {
+      st.classList.add("is-error");
+      var savedSuffix = rec ? "（保存済 " + formatPrepTime(rec.savedTs) + "）" : "";
+      st.textContent = offlinePrepError + savedSuffix;
+      return;
+    }
+    if (rec && isFiniteNum(rec.savedTs)) {
+      st.classList.add("is-ready");
+      st.innerHTML = '<span class="offline-prep-dot" aria-hidden="true"></span>オフライン準備OK（<span class="tnum">' +
+        escHtml(formatPrepTime(rec.savedTs)) + "</span>）";
+      return;
+    }
+    st.textContent = "48時間分を端末保存";
+  }
+
+  function fetchJsonFresh(url) {
+    return window.fetch(url, { cache: "no-store" }).then(function(res) {
+      if (!res || !res.ok) throw new Error("HTTP " + (res ? res.status : 0));
+      return res.json();
+    });
+  }
+
+  function triggerOfflinePrep() {
+    if (offlinePrepBusySpot !== null) return;
+    var targetSpot = state.spot || "base";
+    var coord = OFFLINE_PREP_COORDS[targetSpot];
+    if (!coord) return;
+    if (isOfflineNow()) {
+      offlinePrepError = "オフラインのため取得不可";
+      syncOfflinePrepUI();
+      return;
+    }
+
+    offlinePrepBusySpot = targetSpot;
+    offlinePrepError = "";
+    syncOfflinePrepUI();
+    if (window.__tidereadNet) window.__tidereadNet.lastErrorKind = null;
+
+    var today = getPrepTodayStr();
+    var startDate = shiftPrepDate(today, -2);
+    var endDate = shiftPrepDate(today, 2);
+    var tz = "Asia%2FTokyo";
+
+    var marineUrl = "https://marine-api.open-meteo.com/v1/marine?latitude=" + coord.lat +
+      "&longitude=" + coord.lon +
+      "&hourly=" + OFFLINE_PREP_MARINE_FIELDS.join(",") +
+      "&timezone=" + tz + "&start_date=" + startDate + "&end_date=" + endDate;
+    var wxUrl = "https://api.open-meteo.com/v1/forecast?latitude=" + coord.lat +
+      "&longitude=" + coord.lon +
+      "&hourly=" + OFFLINE_PREP_WX_FIELDS.join(",") +
+      "&daily=sunrise,sunset&models=jma_seamless&timezone=" + tz +
+      "&start_date=" + startDate + "&end_date=" + endDate;
+    var gfsUrl = "https://api.open-meteo.com/v1/forecast?latitude=" + coord.lat +
+      "&longitude=" + coord.lon +
+      "&hourly=precipitation_probability&models=gfs_seamless&timezone=" + tz +
+      "&start_date=" + startDate + "&end_date=" + endDate;
+    var southUrl = "https://marine-api.open-meteo.com/v1/marine?latitude=" + OFFLINE_PREP_SOUTH.lat +
+      "&longitude=" + OFFLINE_PREP_SOUTH.lon +
+      "&hourly=" + OFFLINE_PREP_SOUTH_FIELDS.join(",") +
+      "&timezone=" + tz + "&start_date=" + startDate + "&end_date=" + endDate;
+
+    Promise.all([
+      fetchJsonFresh(marineUrl),
+      fetchJsonFresh(wxUrl),
+      fetchJsonFresh(gfsUrl).catch(function() { return null; }),
+      fetchJsonFresh(southUrl).catch(function() { return null; })
+    ]).then(function(results) {
+      var marineJson = results[0];
+      var wxJson = results[1];
+      var gfsJson = results[2];
+      var southJson = results[3];
+      if (!marineJson || !marineJson.hourly || !Array.isArray(marineJson.hourly.time) || !marineJson.hourly.time.length ||
+          !wxJson || !wxJson.hourly || !Array.isArray(wxJson.hourly.time) || !wxJson.hourly.time.length) {
+        throw new Error("invalid-payload");
+      }
+      var spotData = {
+        marine: pickSeriesFields(marineJson.hourly, OFFLINE_PREP_MARINE_FIELDS),
+        wxHourly: buildMergedWxHourly(wxJson.hourly, gfsJson && gfsJson.hourly),
+        wxDaily: pickSeriesFields(wxJson.daily, OFFLINE_PREP_DAILY_FIELDS)
+      };
+      var southData = (southJson && southJson.hourly && Array.isArray(southJson.hourly.time) && southJson.hourly.time.length)
+        ? pickSeriesFields(southJson.hourly, OFFLINE_PREP_SOUTH_FIELDS)
+        : null;
+      var savedTs = Date.now();
+      var rec = {
+        version: 1,
+        spot: targetSpot,
+        savedTs: savedTs,
+        savedAt: formatJstIso(savedTs),
+        rangeStart: startDate,
+        rangeEnd: endDate,
+        hoursAhead: 48,
+        spotData: spotData,
+        south: southData
+      };
+      return persistOfflinePrepRecord(rec).then(function(saved) {
+        if (!saved) throw new Error("storage-failed");
+        offlinePrepRecords[targetSpot] = rec;
+        offlinePrepBusySpot = null;
+        if (state.spot === targetSpot) offlinePrepError = "";
+        applyOfflinePrepRecordToState(rec);
+        if (typeof window.renderAll === "function") {
+          window.renderAll();
+        } else {
+          syncOfflinePrepUI();
+        }
+      });
+    }).catch(function(err) {
+      offlinePrepBusySpot = null;
+      if (state.spot === targetSpot) {
+        var kind = window.__tidereadNet && window.__tidereadNet.lastErrorKind;
+        if (err && err.message === "storage-failed") {
+          offlinePrepError = "端末保存できませんでした";
+        } else if (isOfflineNow() || kind === "offline") {
+          offlinePrepError = "オフラインのため取得不可";
+        } else if (kind === "timeout") {
+          offlinePrepError = "タイムアウトしました";
+        } else {
+          offlinePrepError = "取得できませんでした";
+        }
+      }
+      syncOfflinePrepUI();
+    });
+  }
+
   var SVG_NS = "http://www.w3.org/2000/svg";
   var tideUiBusy = false;
   var tideUiObs = null;
@@ -3707,11 +4575,98 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
     }
   }
 
+  var MAZUME_HALF_MIN = 45;
+
+  function addMazumeBands(svg) {
+    if (!svg || svg.querySelector(".tide-mazume-group")) return;
+    var allLines = svg.querySelectorAll("line");
+    var sunLines = [];
+    var gridXs = [];
+    var firstLine = null;
+    for (var li = 0; li < allLines.length; li++) {
+      var ln = allLines[li];
+      if (!firstLine && ln.parentNode === svg) firstLine = ln;
+      var x1 = parseFloat(ln.getAttribute("x1"));
+      var x2 = parseFloat(ln.getAttribute("x2"));
+      var y1 = parseFloat(ln.getAttribute("y1"));
+      var y2 = parseFloat(ln.getAttribute("y2"));
+      if (!isFinite(x1) || !isFinite(x2) || !isFinite(y1) || !isFinite(y2)) continue;
+      if (Math.abs(x1 - x2) >= 0.05 || Math.abs(y2 - y1) <= 10) continue;
+      var stroke = (ln.getAttribute("stroke") || "").replace(/\s+/g, "");
+      var dash = (ln.getAttribute("stroke-dasharray") || "").trim();
+      if (dash && (stroke === "var(--sunrise)" || stroke === "var(--sunset)")) {
+        sunLines.push({
+          x: x1,
+          y1: Math.min(y1, y2),
+          y2: Math.max(y1, y2),
+          kind: stroke === "var(--sunrise)" ? "sunrise" : "sunset"
+        });
+      } else if (!dash && stroke === "var(--border)") {
+        gridXs.push(x1);
+      }
+    }
+    if (!sunLines.length) return;
+
+    gridXs.sort(function(a, b) { return a - b; });
+    var plotLeft = gridXs.length ? gridXs[0] : 0;
+    var plotRight = gridXs.length ? gridXs[gridXs.length - 1] : 0;
+
+    var zeroXs = [];
+    var allTexts = svg.querySelectorAll("text");
+    for (var ti = 0; ti < allTexts.length; ti++) {
+      if ((allTexts[ti].textContent || "").trim() === "0時") {
+        var tx = parseFloat(allTexts[ti].getAttribute("x"));
+        if (isFinite(tx)) zeroXs.push(tx);
+      }
+    }
+    zeroXs.sort(function(a, b) { return a - b; });
+    var pxPerMin = 0;
+    if (zeroXs.length >= 2 && zeroXs[1] > zeroXs[0]) {
+      pxPerMin = (zeroXs[1] - zeroXs[0]) / 1440;
+      if (!gridXs.length) {
+        plotLeft = zeroXs[0];
+        plotRight = zeroXs[zeroXs.length - 1];
+      }
+    } else if (plotRight > plotLeft) {
+      pxPerMin = (plotRight - plotLeft) / 2880;
+    }
+    if (!isFinite(pxPerMin) || pxPerMin <= 0 || plotRight <= plotLeft) return;
+
+    var halfW = MAZUME_HALF_MIN * pxPerMin;
+    var grp = document.createElementNS(SVG_NS, "g");
+    grp.setAttribute("class", "tide-mazume-group");
+    grp.setAttribute("pointer-events", "none");
+    for (var si = 0; si < sunLines.length; si++) {
+      var sl = sunLines[si];
+      var xStart = Math.max(plotLeft, sl.x - halfW);
+      var xEnd = Math.min(plotRight, sl.x + halfW);
+      if (xEnd <= xStart) continue;
+      var rect = document.createElementNS(SVG_NS, "rect");
+      rect.setAttribute("class", "tide-mazume-band");
+      rect.setAttribute("data-mazume", sl.kind);
+      rect.setAttribute("x", xStart.toFixed(2));
+      rect.setAttribute("y", sl.y1.toFixed(2));
+      rect.setAttribute("width", (xEnd - xStart).toFixed(2));
+      rect.setAttribute("height", (sl.y2 - sl.y1).toFixed(2));
+      rect.setAttribute("fill", "var(--mazume)");
+      rect.setAttribute("pointer-events", "none");
+      grp.appendChild(rect);
+    }
+    if (!grp.childNodes.length) return;
+    if (firstLine && firstLine.parentNode === svg) {
+      svg.insertBefore(grp, firstLine);
+    } else {
+      svg.insertBefore(grp, svg.firstChild);
+    }
+  }
+
   function polishTideChart() {
     var cw = byId("chartWrap");
     if (!cw) return;
     var svg = cw.querySelector("svg.tide") || cw.querySelector("svg");
     if (!svg) return;
+
+    addMazumeBands(svg);
 
     var texts = svg.querySelectorAll("text");
     var targets = [];
@@ -3834,6 +4789,7 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
 
   if (origRenderSea) {
     window.renderSea = function(bundle) {
+      syncOfflinePrepUI();
       if (isInitialLoading && !state.data && !state.loadError) {
         applyLoadingGuard();
         return;
@@ -3862,6 +4818,7 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
     window.renderHeader = function() {
       if (isInitialLoading && !state.data && !state.loadError) {
         syncDateFallback();
+        syncMazumeBtn(null);
         return;
       }
       try {
@@ -3869,6 +4826,7 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
       } catch (e) {
         syncDateFallback();
       }
+      syncMazumeBtn(arguments[0]);
       sanitizeDom();
     };
   }
@@ -4030,13 +4988,18 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
 
   if (origRenderAll) {
     window.renderAll = function() {
+      syncOfflinePrepUI();
       if (isInitialLoading && !state.data && !state.loadError) {
         applyLoadingGuard();
         return;
       }
       isInitialLoading = false;
       document.body.classList.remove("is-loading");
+      if (!state.data && state.loadError) {
+        tryHydrateFromOfflinePrep(false);
+      }
       if (state.data) {
+        mergeNewerOfflinePrepIfNeeded();
         setControlsLocked(false);
         var cw = byId("chartWrap");
         if (cw && cw.querySelector(".chart-fallback")) cw.innerHTML = "";
@@ -4048,6 +5011,7 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
         try { renderProbBreakdownSynced(); } catch (e) { hideProbBreakdown(); }
         polishHourlyList();
         runTideUiPolish();
+        syncOfflinePrepUI();
         sanitizeDom();
       } else {
         try {
@@ -4055,6 +5019,7 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
         } catch (e) {}
         applyErrorFallback();
         runTideUiPolish();
+        syncOfflinePrepUI();
         sanitizeDom();
       }
     };
@@ -4074,6 +5039,20 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
 
   // Initial loading setup before LOADER.load() settles
   syncDateFallback();
+  syncOfflinePrepUI();
+  loadAllOfflinePrepRecords().then(function(map) {
+    offlinePrepRecords = map || Object.create(null);
+    offlinePrepLoaded = true;
+    if (state.data) {
+      if (mergeNewerOfflinePrepIfNeeded() && typeof window.renderAll === "function") {
+        window.renderAll();
+        return;
+      }
+    } else if (offlinePrepNeedsHydrate || state.loadError) {
+      if (tryHydrateFromOfflinePrep(true)) return;
+    }
+    syncOfflinePrepUI();
+  });
   if (isInitialLoading) {
     document.body.classList.add("is-loading");
     setControlsLocked(true);
@@ -4092,6 +5071,22 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
       polishHourlyList();
       runTideUiPolish();
     }
+  }
+
+  var mazumeBtnEl = byId("mazumeBtn");
+  if (mazumeBtnEl) {
+    mazumeBtnEl.addEventListener("click", function(ev) {
+      ev.stopPropagation();
+      if (!mazumeBtnEl.disabled) jumpToMazumeHour();
+    });
+  }
+
+  var offlinePrepBtnEl = byId("offlinePrepBtn");
+  if (offlinePrepBtnEl) {
+    offlinePrepBtnEl.addEventListener("click", function(ev) {
+      ev.stopPropagation();
+      if (!offlinePrepBtnEl.disabled) triggerOfflinePrep();
+    });
   }
 
   document.addEventListener("click", function(ev) {
@@ -4118,6 +5113,8 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
 
   window.addEventListener("online", function() {
     retryNote = "";
+    offlinePrepError = "";
+    syncOfflinePrepUI();
     if (!state.data && state.loadError && !isRetrying) {
       triggerRetry();
     } else {
@@ -4922,6 +5919,22 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
       });
     }).catch(function(){});
   });
+})();</script>
+<script>(function(){
+  var btn = document.getElementById("scrollTopBtn");
+  if (!btn) return;
+  function update() {
+    var y = window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0;
+    btn.hidden = y < 300;
+  }
+  window.addEventListener("scroll", update, { passive: true });
+  btn.addEventListener("click", function(ev) {
+    ev.stopPropagation();
+    var reduced = typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
+  });
+  update();
 })();</script>
 </body>
 </html>
