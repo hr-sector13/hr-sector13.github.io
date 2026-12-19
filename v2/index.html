@@ -584,6 +584,11 @@
         font-size: 13px; font-weight: 700;
         border-color: rgba(214, 118, 8, 0.45);
       }
+      @media (max-width: 420px) {
+        .danger-alert.is-danger {
+          font-size: 13.5px; letter-spacing: 0;
+        }
+      }
 
       /* ---- desktop date nav (top) ---- */
       .datenav-top { display: none; }
@@ -854,6 +859,35 @@
       .prob-notice .notice-toggle[aria-expanded="true"] .notice-chev { transform: rotate(225deg) translate(-1px, -1px); }
       .prob-notice .notice-detail { display: block; margin-top: 6px; }
       .prob-notice .notice-detail[hidden] { display: none; }
+      /* 期待値判定の内訳ログ（タップで開閉） */
+      .prob-breakdown {
+        margin: 0 4px 8px;
+        border: 1px solid var(--border-soft);
+        border-radius: var(--radius-s);
+        background: var(--surface-2);
+        font-size: 12px;
+        color: var(--ink-2);
+        line-height: 1.55;
+      }
+      .prob-breakdown[hidden] { display: none; }
+      .prob-breakdown .pb-toggle {
+        display: flex; align-items: center; justify-content: space-between; gap: 8px;
+        width: 100%; padding: 6px 10px; margin: 0;
+        background: none; border: 0; font: inherit; font-weight: 700;
+        color: var(--dim); text-align: left; cursor: pointer;
+        transition: opacity 110ms ease-out, color 120ms ease-out;
+      }
+      .prob-breakdown .pb-toggle:active { opacity: 0.78; }
+      .prob-breakdown .pb-summary { flex: 1 1 auto; min-width: 0; }
+      .prob-breakdown .pb-toggle[aria-expanded="true"] .pb-chev { transform: rotate(225deg) translate(-1px, -1px); }
+      .prob-breakdown .pb-body {
+        margin: 0; padding: 6px 10px 7px;
+        border-top: 1px solid var(--border-soft);
+        font-variant-numeric: tabular-nums;
+        color: var(--ink);
+        overflow-wrap: break-word;
+      }
+      .prob-breakdown .pb-body[hidden] { display: none; }
       .prob-note { font-size: 12.5px; color: var(--dim); line-height: 1.75; margin: 10px 4px 2px; overflow-wrap: break-word; }
       .legend .pln { display: inline-block; width: 11px; border-top: 4px solid; margin-right: 3px; border-radius: 2px; flex: none; }
       @media (min-width: 700px) {
@@ -1695,18 +1729,25 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
               <h2>潮位の推移</h2>
               <span class="scope" id="chartScope"></span>
             </div>
-            <div class="species-switch" role="group" aria-label="釣れる確率の魚種の切り替え" id="speciesSwitch"></div>
+            <div class="species-switch" role="group" aria-label="期待値の魚種の切り替え" id="speciesSwitch"></div>
             <div class="acc-body method-body note" id="accMethodBody" hidden>
               <p>潮位は、近隣の基準港の潮汐推算に適合させた4分潮（M2・S2・K1・O1）の調和モデルで計算した推算値です。公式の基準面を持たない相対値（cm）で、実測値ではありません。</p>
               <p>水戸口河口は河口部の地点として、潮汐波が遅れて届き振幅がやや小さくなる性質を、位相の遅れ（約15分）と振幅の減衰（約8%）としてモデルに組み込んで計算しています。そのため車力漁港とは満干の時刻と潮位がわずかに異なります。</p>
               <p>日の出・日の入りは NOAA の太陽計算による近似値です。</p>
 <p>期待値は釣果の記録をもとに算出し、記録の蓄積に合わせて見直しを続けています。</p>
-<p>波高の表示値は、沖合のモデル値をより岸寄りの条件に合わせて補正した値です。釣れる確率（期待値）の判定には、補正前のモデル値を使っています。</p>
+<p>波高の表示値は、沖合のモデル値をより岸寄りの条件に合わせて補正した値です。期待値の判定には、補正前のモデル値を使っています。</p>
             </div>
             <p class="species-note" id="speciesNote"></p>
             <p class="prob-notice" id="probNotice" hidden></p>
+            <div class="prob-breakdown prob-only" id="probBreakdown" hidden>
+              <button type="button" class="pb-toggle" id="probBreakdownToggle" aria-expanded="false" aria-controls="probBreakdownBody">
+                <span class="pb-summary" id="probBreakdownSummary"></span>
+                <span class="acc-chev pb-chev" aria-hidden="true"></span>
+              </button>
+              <p class="pb-body" id="probBreakdownBody" hidden></p>
+            </div>
             <div class="chart-wrap" id="chartWrap"></div>
-            <div class="legend" aria-label="釣れる確率の凡例">
+            <div class="legend" aria-label="期待値の凡例">
               <div class="legend-group">
                 <span class="lg-item"><span class="ln"></span>潮位（推算）</span>
                 <span class="lg-item"><span class="sw" style="background: var(--slack); border: 1px solid var(--border);"></span>潮止まり前後1時間</span>
@@ -1716,7 +1757,7 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
                 </span>
               </div>
               <div class="legend-group prob-only">
-                <span class="lg-item lg-title">釣れる確率（期待値）</span>
+                <span class="lg-item lg-title">期待値</span>
                 <span class="lg-item"><span class="pln" style="border-top-color: var(--prob-high);"></span>高</span>
                 <span class="lg-item"><span class="pln" style="border-top-color: var(--prob-mid);"></span>やや高</span>
                 <span class="lg-item"><span class="pln" style="border-top-color: var(--prob-low);"></span>中</span>
@@ -1739,19 +1780,19 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
               <div class="r-row" style="margin-top: 4px;">
                 <span class="r-next" id="rNext"></span>
               </div>
-              <div class="r-prob-row" aria-label="その時刻の釣れる確率">
-                <span class="rp-label">釣れる確率</span>
+              <div class="r-prob-row" aria-label="その時刻の期待値">
+                <span class="rp-label">期待値</span>
                 <span id="rProbChips"></span>
               </div>
               <p class="r-hint" id="rHint"></p>
             </div>
             <div class="acc prob-acc">
               <button type="button" class="acc-head acc-head-note" aria-expanded="false" aria-controls="accProbBody">
-                <span class="acc-title-sm">釣れる確率の見方</span>
+                <span class="acc-title-sm">期待値の見方</span>
                 <span class="acc-chev" aria-hidden="true"></span>
               </button>
               <div class="acc-body" id="accProbBody" hidden>
-                <p class="prob-note">線の色は釣れる確率の期待値の段階で、潮止まりからの時間と、マズメ（日の出・日の入りの前後）との重なりを中心に判定しています。昼の潮止まりだけでは赤にはならず、マズメと重なる潮止まりが最も高くなります。時期も見ていて、魚種ごとの対象期間（シーズン）と段下げ、波・風・うねり・流れ・水温の状態による段下げ、前日と直前48時間の雨による段下げがかかります（ヒラメは水温17℃台の時間帯で1段上がります）。シーズン外（対象期間外）の魚種は対象外として、確率の色自体を付けません。大潮の日は期待値が少し上がります。日の出から4時間以内に干潮がある日は、マゴチの期待値が1段下がります。</p>
+                <p class="prob-note">線の色は期待値の段階で、潮止まりからの時間と、マズメ（日の出・日の入りの前後）との重なりを中心に判定しています。昼の潮止まりだけでは赤にはならず、マズメと重なる潮止まりが最も高くなります。時期も見ていて、魚種ごとの対象期間（シーズン）と段下げ、波・風・うねり・流れ・水温の状態による段下げ、前日と直前48時間の雨による段下げがかかります（ヒラメは水温17℃台の時間帯で1段上がります）。シーズン外（対象期間外）の魚種は対象外として、期待値の色自体を付けません。大潮の日は期待値が少し上がります。日の出から4時間以内に干潮がある日は、マゴチの期待値が1段下がります。</p>
               </div>
             </div>
           </section>
@@ -1765,7 +1806,7 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
             <span class="acc-side"><span class="reg">Best Timing</span><span class="acc-chev" aria-hidden="true"></span></span>
           </button>
           <div class="acc-body" id="accBestBody" hidden>
-            <p class="note" style="margin-bottom: 4px;">タイドグラフの釣れる確率の色分けから、段階の高い時間帯を魚種ごとに順に並べています。</p>
+            <p class="note" style="margin-bottom: 4px;">タイドグラフの期待値の色分けから、段階の高い時間帯を魚種ごとに順に並べています。</p>
             <div class="best-grid" id="bestGrid"></div>
           </div>
         </section>
@@ -2216,7 +2257,7 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
   };
   var SANITIZE_IDS = [
     "dateTitle", "dateDow", "dateMeta", "seaTargetTime", "condStatus", "condBody", "hourlyList",
-    "rDay", "rTime", "rHeight", "rFlow", "rNext", "rProbChips",
+    "rDay", "rTime", "rHeight", "rFlow", "rNext", "rProbChips", "probBreakdown",
     "bestGrid", "dangerAlert", "wType", "wTime", "wHeight", "wCount", "wSub"
   ];
 
@@ -3067,7 +3108,7 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
 
     if (row.wave >= DANGER_WAVE_THRESHOLD) {
       el.className = "danger-alert is-danger";
-      el.textContent = "危険：波高 " + row.wave.toFixed(2) + "m（" + displayHour + "時）— 立ち込みは控えてください";
+      el.textContent = "危険 波高" + row.wave.toFixed(2) + "m(" + displayHour + "時) 立ち込みは控えて";
       el.hidden = false;
       return;
     }
@@ -3099,12 +3140,425 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
     }
   }
 
+  // ---- 期待値判定の内訳ログ（表示専用：判定ロジック・しきい値は __mods.params を参照し一切変更しない） ----
+  var probBreakdownOpen = false;
+
+  function hideProbBreakdown() {
+    var wrap = byId("probBreakdown");
+    if (wrap) wrap.hidden = true;
+  }
+
+  function pbFmtWave(v) {
+    return v.toFixed(2).replace(/0$/, "");
+  }
+
+  function pbFmtRain(v) {
+    return v.toFixed(1).replace(/\.0$/, "");
+  }
+
+  function pbFmt1(v) {
+    return v.toFixed(1);
+  }
+
+  function pbInRange(dateStr, start, end) {
+    var md = dateStr.slice(5);
+    return md >= start && md <= end;
+  }
+
+  function pbInRangeWrap(dateStr, start, end) {
+    var md = dateStr.slice(5);
+    return start <= end ? (md >= start && md <= end) : (md >= start || md <= end);
+  }
+
+  function pbTierFromScore(score, th) {
+    if (score >= th.high) return 4;
+    if (score >= th.mid) return 3;
+    if (score >= th.low) return 2;
+    if (th.tiny !== undefined && score >= th.tiny) return 1;
+    return 0;
+  }
+
+  function pbClampTier(t) {
+    return Math.max(0, Math.min(4, t));
+  }
+
+  function pbFmtClockMin(minInDay) {
+    var m = Math.round(minInDay);
+    if (m < 0) m = 0;
+    return pad2(Math.floor(m / 60)) + ":" + pad2(m % 60);
+  }
+
+  function computeProbBreakdown(bundle, speciesKey, min) {
+    if (!bundle || !bundle.input || !bundle.result || typeof __mods === "undefined" || !__mods.params) {
+      return null;
+    }
+    var paramsMod = __mods.params;
+    var P = paramsMod.PARAMS;
+    var TIERS_ARR = paramsMod.TIERS;
+    var stepsFn = paramsMod.stepsFor;
+    var windStepsFn = paramsMod.windStepsFor;
+    var windClassFn = paramsMod.windClassOf;
+    var input = bundle.input;
+    var spRes = bundle.result[speciesKey];
+    if (!spRes) return null;
+
+    var isWeb = (typeof CALIB !== "undefined") ? (CALIB === "web") : true;
+    var finalLabel = function(t) {
+      var name = TIERS_ARR[t] || "低";
+      return t === 0 ? (name + "（色なし）") : name;
+    };
+
+    if (spRes.gated) {
+      var gateReason = "シーズン外";
+      if (speciesKey === "magochi") gateReason = "シーズン外（11/21〜12/31）";
+      else if (speciesKey === "warasa") gateReason = "シーズン外（12〜4月）";
+      return {
+        gated: true,
+        baseTier: 0,
+        finalTier: 0,
+        text: gateReason + " → 最終：対象外（色なし）"
+      };
+    }
+
+    var daysAbs = input.days.map(function(d, idx) {
+      return {
+        date: d.date,
+        sunrise: d.sunrise,
+        sunset: d.sunset,
+        southMorning: d.southMorning,
+        rainPrevDay: d.rainPrevDay,
+        rainPrev48: d.rainPrev48,
+        offset: idx * 1440,
+        sunriseAbs: idx * 1440 + d.sunrise,
+        sunsetAbs: idx * 1440 + d.sunset
+      };
+    });
+    var prevSunsetAbs = (input.prevSunset !== null && input.prevSunset !== undefined)
+      ? (input.prevSunset - 1440)
+      : null;
+    var dayIdx = min < 1440 ? 0 : 1;
+    var day = daysAbs[dayIdx] || daysAbs[0];
+    var hourIdx = Math.floor(min / 60);
+    var h = (input.hours && input.hours[hourIdx]) || {};
+
+    // Base score (exact mirror of evaluate()'s baseScore)
+    var slackDist = Infinity;
+    for (var ei = 0; ei < input.extrema.length; ei++) {
+      var sd = Math.abs(min - input.extrema[ei].min);
+      if (sd < slackDist) slackDist = sd;
+    }
+    var slack = slackDist <= P.base.slackPlateauMin
+      ? P.base.slackMax
+      : P.base.slackMax * Math.max(0, 1 - (slackDist - P.base.slackPlateauMin) / Math.max(1, P.base.slackRangeMin - P.base.slackPlateauMin));
+    var rateAbs = Math.abs(input.rateAt(min));
+    var move = P.base.moveMax * Math.min(1, input.dayMaxRate > 0 ? (rateAbs / input.dayMaxRate) : 0);
+
+    var sunMarks = [];
+    for (var si = 0; si < daysAbs.length; si++) {
+      sunMarks.push(daysAbs[si].sunriseAbs, daysAbs[si].sunsetAbs);
+    }
+    if (prevSunsetAbs !== null) sunMarks.push(prevSunsetAbs);
+    var sunDist = Infinity;
+    for (var sm = 0; sm < sunMarks.length; sm++) {
+      var dSun = Math.abs(min - sunMarks[sm]);
+      if (dSun < sunDist) sunDist = dSun;
+    }
+    var mazumeMax = isWeb ? P.base.mazumeMaxWeb : P.base.mazumeMax;
+    var tideWeight = isWeb ? P.base.tideWeightWeb : P.base.tideWeightApp;
+    var mazume = mazumeMax * Math.max(0, 1 - sunDist / P.base.mazumeRangeMin);
+    var tidePart = (slack + move) * tideWeight;
+    var baseScore = tidePart + mazume + (input.tideName === "大潮" ? P.base.springBonus : 0);
+
+    // 青物（warasa）専用構成
+    if (speciesKey === "warasa") {
+      var w = P.warasa;
+      var wScore = w.base + tidePart * w.tideFactor;
+      var bonusNotes = [];
+      if (isFiniteNum(h.sst) && h.sst >= w.tempBonus.min) {
+        wScore += w.tempBonus.points;
+        bonusNotes.push("水温 " + pbFmt1(h.sst) + "℃");
+      }
+      if (isFiniteNum(day.southMorning) && day.southMorning >= w.southBonus.min) {
+        wScore += w.southBonus.points;
+        bonusNotes.push("南沖流 " + pbFmt1(day.southMorning) + "km/h");
+      }
+      var localMinW = min - day.offset;
+      if (localMinW >= day.sunrise - 60 && localMinW <= day.sunrise + 120) {
+        wScore += w.morningBonus;
+        bonusNotes.push("朝マズメ");
+      }
+      if (Math.abs(localMinW - day.sunset) <= 60) {
+        wScore += w.eveningBonus;
+        bonusNotes.push("夕マズメ");
+      }
+      var wBaseTier = pbTierFromScore(wScore, P.base.tierThresholds);
+      var wFactors = [];
+      var wDown = 0;
+      var wWaveDown = stepsFn(w.waveDown, h.wave);
+      if (wWaveDown > 0 && isFiniteNum(h.wave)) {
+        wDown += wWaveDown;
+        wFactors.push("波：-" + wWaveDown + "（判定値 " + pbFmtWave(h.wave) + "m）");
+      }
+      var wSwellDown = stepsFn(w.swellDown, h.swell);
+      if (wSwellDown > 0 && isFiniteNum(h.swell)) {
+        wDown += wSwellDown;
+        wFactors.push("うねり：-" + wSwellDown + "（" + pbFmtWave(h.swell) + "m）");
+      }
+      var wFinalTier = pbClampTier(wBaseTier - wDown);
+      var wBaseText = "素点：" + TIERS_ARR[wBaseTier] + (bonusNotes.length ? "（" + bonusNotes.join("・") + "）" : "");
+      var wLog = wFactors.length
+        ? (wBaseText + " / " + wFactors.join(" / ") + " → 最終：" + finalLabel(wFinalTier))
+        : (wBaseText + " → 最終：" + finalLabel(wFinalTier));
+      return { gated: false, baseTier: wBaseTier, finalTier: wFinalTier, text: wLog };
+    }
+
+    // ヒラメ（hirame）・マゴチ（magochi）共通処理
+    var dg = P.downgrades;
+    var scopeRow = h;
+    if (dg.scope === "dailyMax") {
+      var dayHours = input.hours.slice(dayIdx * 24, dayIdx * 24 + 24);
+      var maxOf = function(key) {
+        var mx = -Infinity;
+        for (var i = 0; i < dayHours.length; i++) {
+          var row = dayHours[i];
+          if (row && isFiniteNum(row[key]) && row[key] > mx) mx = row[key];
+        }
+        return mx;
+      };
+      var maxW = -Infinity, maxWDir = null;
+      for (var wi = 0; wi < dayHours.length; wi++) {
+        var wr = dayHours[wi];
+        if (wr && isFiniteNum(wr.wind) && wr.wind > maxW) {
+          maxW = wr.wind;
+          maxWDir = wr.windDir !== undefined ? wr.windDir : null;
+        }
+      }
+      scopeRow = { wave: maxOf("wave"), swell: maxOf("swell"), wind: maxOf("wind"), windDir: maxWDir };
+    }
+
+    var rawBaseTier = pbTierFromScore(baseScore, P.base.tierThresholds);
+    var tierAfterCap = rawBaseTier;
+    var factors = [];
+
+    // 昼間上限キャップ
+    var isDayCap = false;
+    if (P.base.dayCapMode !== 0 && mazume <= 0 &&
+        !(P.base.dayCapMode === 2 && slackDist <= P.base.slackPlateauMin)) {
+      var localMin = min - day.offset;
+      if (localMin >= day.sunrise + 180 && localMin <= day.sunset - 180) {
+        isDayCap = true;
+      }
+    }
+    if (isDayCap && rawBaseTier > P.base.dayCapTier) {
+      tierAfterCap = P.base.dayCapTier;
+      factors.push("昼間上限：-" + (rawBaseTier - tierAfterCap));
+    }
+
+    var down = 0;
+    var up = 0;
+
+    // 1. 波
+    var waveBands;
+    if (speciesKey === "hirame") {
+      var isAutumnExempt = isWeb &&
+        pbInRange(day.date, P.season.autumnHirame.start, P.season.autumnHirame.end) &&
+        isFiniteNum(h.wave) &&
+        h.wave >= P.season.autumnHirame.waveMin &&
+        h.wave < P.season.autumnHirame.waveMax;
+      waveBands = isAutumnExempt ? [] : (isWeb ? dg.waveWebHirame : dg.waveApp);
+    } else {
+      waveBands = isWeb ? dg.waveWebFlat : dg.waveApp;
+    }
+    var waveDown = stepsFn(waveBands, scopeRow.wave);
+    if (waveDown > 0 && isFiniteNum(scopeRow.wave)) {
+      down += waveDown;
+      factors.push("波：-" + waveDown + "（判定値 " + pbFmtWave(scopeRow.wave) + "m）");
+    }
+
+    // 2. 風（風向別）
+    var windDown = windStepsFn(dg.windFlatByDir, scopeRow.wind, scopeRow.windDir);
+    if (windDown > 0 && isFiniteNum(scopeRow.wind)) {
+      down += windDown;
+      var wCls = windClassFn(scopeRow.windDir);
+      var wClsJa = wCls === "head" ? "向かい風" : (wCls === "tail" ? "追い風" : (wCls === "cross" ? "横風" : ""));
+      factors.push("風：-" + windDown + "（" + (wClsJa ? (wClsJa + " ") : "") + pbFmt1(scopeRow.wind) + "m/s）");
+    }
+
+    // 3. うねり
+    var swellDown = stepsFn(dg.swellFlat, scopeRow.swell);
+    if (swellDown > 0 && isFiniteNum(scopeRow.swell)) {
+      down += swellDown;
+      factors.push("うねり：-" + swellDown + "（" + pbFmtWave(scopeRow.swell) + "m）");
+    }
+
+    // 4. 流れ（地点流速）
+    if (isFiniteNum(h.spotCurrent) && h.spotCurrent >= dg.spotCurrent.min) {
+      down += dg.spotCurrent.steps;
+      factors.push("流れ：-" + dg.spotCurrent.steps + "（" + pbFmt1(h.spotCurrent) + "km/h）");
+    }
+
+    // 5. 南沖の流れ（朝5〜9時平均）
+    if (isFiniteNum(day.southMorning) && day.southMorning >= dg.southStrong.min) {
+      down += dg.southStrong.steps;
+      factors.push("南沖流：-" + dg.southStrong.steps + "（" + pbFmt1(day.southMorning) + "km/h）");
+    }
+
+    // 6. 雨（前日・直前48h）
+    var rPrevHit = isFiniteNum(day.rainPrevDay) && day.rainPrevDay >= dg.rain.prevDayMin;
+    var r48Hit = isFiniteNum(day.rainPrev48) && day.rainPrev48 >= dg.rain.prev48Min;
+    var rainDown = (rPrevHit ? 1 : 0) + (r48Hit ? 1 : 0);
+    if (rainDown > 0) {
+      down += rainDown;
+      var rainParts = [];
+      if (rPrevHit) rainParts.push("前日 " + pbFmtRain(day.rainPrevDay) + "mm");
+      if (r48Hit) rainParts.push("48h " + pbFmtRain(day.rainPrev48) + "mm");
+      factors.push("雨：-" + rainDown + "（" + rainParts.join("・") + "）");
+    }
+
+    // 7. 朝の干潮（日の出から4時間以内：web版はマゴチのみ）
+    var applyLowTideMorning = (speciesKey === "magochi") || (speciesKey === "hirame" && !isWeb);
+    if (applyLowTideMorning) {
+      var lowEx = null;
+      for (var li = 0; li < input.extrema.length; li++) {
+        var ex = input.extrema[li];
+        if (ex.type === "low" && ex.min >= day.sunriseAbs && ex.min <= day.sunriseAbs + 240) {
+          lowEx = ex;
+          break;
+        }
+      }
+      if (lowEx) {
+        down += 1;
+        factors.push("朝干潮：-1（" + pbFmtClockMin(lowEx.min - day.offset) + "）");
+      }
+    }
+
+    // 8. 魚種固有の水温・季節段下げ／段上げ
+    if (speciesKey === "hirame") {
+      if (pbInRange(day.date, P.season.hirameSummer.start, P.season.hirameSummer.end)) {
+        down += P.season.hirameSummer.steps;
+        factors.push("季節：-" + P.season.hirameSummer.steps + "（7〜9月）");
+      }
+      if (pbInRange(day.date, P.season.novHirame.start, P.season.novHirame.end)) {
+        down += P.season.novHirame.steps;
+        factors.push("季節：-" + P.season.novHirame.steps + "（11月）");
+      }
+      if (pbInRangeWrap(day.date, P.season.winter.start, P.season.winter.end)) {
+        down += P.season.winter.steps;
+        factors.push("季節：-" + P.season.winter.steps + "（12〜4月）");
+      }
+      var hUp = P.upgrades.hirameTempBand;
+      if (isFiniteNum(h.sst) && h.sst >= hUp.min && h.sst < hUp.max) {
+        up += hUp.steps;
+        factors.push("水温：+" + hUp.steps + "（" + pbFmt1(h.sst) + "℃）");
+      }
+    } else if (speciesKey === "magochi") {
+      if (isFiniteNum(h.sst) && h.sst >= dg.magochiHighTemp.min) {
+        down += dg.magochiHighTemp.steps;
+        factors.push("水温：-" + dg.magochiHighTemp.steps + "（" + pbFmt1(h.sst) + "℃）");
+      }
+      var mdM = day.date.slice(5);
+      if (mdM >= "08-01" && mdM <= "08-31") {
+        down += P.season.magochi.augSteps;
+        factors.push("季節：-" + P.season.magochi.augSteps + "（8月）");
+      }
+      if (mdM >= "09-01" && mdM <= "09-30") {
+        down += P.season.magochi.sepSteps;
+        factors.push("季節：-" + P.season.magochi.sepSteps + "（9月）");
+      }
+      if (pbInRange(day.date, P.season.magochi.floorStart, P.season.magochi.floorEnd)) {
+        down += P.season.magochi.floorSteps;
+        factors.push("季節：-" + P.season.magochi.floorSteps + "（10〜11月）");
+      }
+      if (pbInRangeWrap(day.date, P.season.winter.start, P.season.winter.end)) {
+        down += P.season.winter.steps;
+        factors.push("季節：-" + P.season.winter.steps + "（12〜4月）");
+      }
+    }
+
+    var finalTier = pbClampTier(tierAfterCap - down + up);
+    var baseText = "素点：" + TIERS_ARR[rawBaseTier];
+    var logText = factors.length
+      ? (baseText + " / " + factors.join(" / ") + " → 最終：" + finalLabel(finalTier))
+      : (baseText + " → 最終：" + finalLabel(finalTier));
+
+    return {
+      gated: false,
+      baseTier: rawBaseTier,
+      finalTier: finalTier,
+      text: logText
+    };
+  }
+
+  function renderProbBreakdownSynced(bundle) {
+    var wrap = byId("probBreakdown");
+    var toggle = byId("probBreakdownToggle");
+    var summaryEl = byId("probBreakdownSummary");
+    var bodyEl = byId("probBreakdownBody");
+    if (!wrap || !toggle || !summaryEl || !bodyEl) return;
+
+    var seaOnly = (typeof isSeaOnly === "function") ? isSeaOnly() : (state.spot !== "base" && state.spot !== "mouth");
+    if (seaOnly || (isInitialLoading && !state.data) || state.loadError || !state.data) {
+      wrap.hidden = true;
+      return;
+    }
+
+    if (bundle === undefined && typeof currentBundle === "function") {
+      bundle = currentBundle();
+    }
+    if (!bundle || !bundle.input || !bundle.result) {
+      wrap.hidden = true;
+      return;
+    }
+
+    var series = (typeof daySeries === "function") ? daySeries(state.date) : null;
+    var hasSeries = Array.isArray(series) && series.length > 0;
+    var selH = (hasSeries && typeof selectedChipHour === "function") ? selectedChipHour(series) : null;
+    var md = formatDateMD(state.date);
+    var targetMin, timeLabel;
+    if (hasSeries && isFiniteNum(selH)) {
+      targetMin = selH * 60;
+      timeLabel = (md ? md + " " : "") + selH + "時";
+    } else {
+      var fbMin = isFiniteNum(state.selMin)
+        ? Math.max(0, Math.min(1430, Math.floor(state.selMin / 10) * 10))
+        : 360;
+      targetMin = fbMin;
+      var fbH = Math.floor(fbMin / 60);
+      var fbM = fbMin % 60;
+      timeLabel = (md ? md + " " : "") + (fbM === 0 ? (fbH + "時") : (pad2(fbH) + ":" + pad2(fbM)));
+    }
+
+    var spKey = state.species || "hirame";
+    var spName = spKey === "magochi" ? "マゴチ" : (spKey === "warasa" ? "青物" : "ヒラメ");
+    if (typeof SPECIES !== "undefined" && Array.isArray(SPECIES)) {
+      for (var i = 0; i < SPECIES.length; i++) {
+        if (SPECIES[i] && SPECIES[i].key === spKey) {
+          spName = SPECIES[i].name;
+          break;
+        }
+      }
+    }
+
+    var info = computeProbBreakdown(bundle, spKey, targetMin);
+    if (!info) {
+      wrap.hidden = true;
+      return;
+    }
+
+    summaryEl.textContent = "判定の内訳（" + spName + "・" + timeLabel + "）";
+    bodyEl.textContent = info.text;
+    toggle.setAttribute("aria-expanded", probBreakdownOpen ? "true" : "false");
+    bodyEl.hidden = !probBreakdownOpen;
+    wrap.hidden = false;
+  }
+
   function applyLoadingGuard() {
     document.body.classList.add("is-loading");
     syncSpotControls();
     syncDateFallback();
     setControlsLocked(true);
     hideDangerAlert();
+    hideProbBreakdown();
     updateSeaTargetTime(null, null, false);
     var spotChip = document.querySelector("#dateMeta .chip.chip-skel b");
     if (spotChip) spotChip.textContent = getSpotName();
@@ -3122,6 +3576,7 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
     syncDateFallback();
     setControlsLocked(true);
     hideDangerAlert();
+    hideProbBreakdown();
     updateSeaTargetTime(null, null, false);
 
     var msg = customMsg || getErrorMessage();
@@ -3222,17 +3677,21 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
   var tideUiObs = null;
 
   function rewriteSeasonWording(str) {
-    if (!str || str.indexOf("窓") === -1) return str;
+    if (!str || (str.indexOf("窓") === -1 && str.indexOf("確率") === -1)) return str;
     return str
-      .replace(/([^。、\s]+?)は対象外（季節の窓の外）で、確率の色は付きません。\s*[^。]+?は([^。]+?)から([^。]+?)までが窓の中です。/g, "$1はシーズン外のため、確率の色は付きません（対象期間：$2〜$3）。")
-      .replace(/([^。、\s]+?)は対象外（季節の窓の外）で、確率の色は付きません。\s*[^。]+?は([^。]+?)までが窓の中です。/g, "$1はシーズン外のため、確率の色は付きません（対象期間：〜$2）。")
+      .replace(/([^。、\s]+?)は対象外（季節の窓の外）で、確率の色は付きません。\s*[^。]+?は([^。]+?)から([^。]+?)までが窓の中です。/g, "$1はシーズン外のため、期待値の色は付きません（対象期間：$2〜$3）。")
+      .replace(/([^。、\s]+?)は対象外（季節の窓の外）で、確率の色は付きません。\s*[^。]+?は([^。]+?)までが窓の中です。/g, "$1はシーズン外のため、期待値の色は付きません（対象期間：〜$2）。")
       .replace(/対象外（季節の窓の外）/g, "シーズン外")
       .replace(/朝の窓に干潮による段下げ/g, "朝の干潮（日の出から4時間以内）による段下げ")
       .replace(/([^。]+?)から([^。]+?)までが窓の中です。/g, "対象期間は$1〜$2です。")
       .replace(/([^。]+?)までが窓の中です。/g, "対象期間は〜$1です。")
       .replace(/季節の窓の外/g, "シーズン外")
       .replace(/季節の窓/g, "対象期間（シーズン）")
-      .replace(/窓の中/g, "対象期間内");
+      .replace(/窓の中/g, "対象期間内")
+      .replace(/確率の色は付きません/g, "期待値の色は付きません")
+      .replace(/確率の色が付く/g, "期待値の色が付く")
+      .replace(/全体の確率の色が付きません/g, "全体の期待値の色が付きません")
+      .replace(/^確率(\s+)/, "期待値$1");
   }
 
   function rewriteSeasonNodes(root) {
@@ -3387,6 +3846,7 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
       try {
         renderDangerAlertSynced();
         renderSeaSynced(bundle);
+        renderProbBreakdownSynced(bundle);
         var cs = byId("condStatus");
         if (cs) cs.dataset.baseStatusHtml = cs.innerHTML;
         enhanceCondStatus();
@@ -3540,10 +4000,11 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
   }
 
   if (origRenderNotice) {
-    window.renderNotice = function() {
+    window.renderNotice = function(bundle) {
       try {
         origRenderNotice.apply(this, arguments);
       } catch (e) {}
+      try { renderProbBreakdownSynced(bundle); } catch (e) { hideProbBreakdown(); }
       runTideUiPolish();
     };
   }
@@ -3584,6 +4045,7 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
         } catch (e) {
           applyErrorFallback("海況データの表示中にエラーが発生しました。再試行してください。");
         }
+        try { renderProbBreakdownSynced(); } catch (e) { hideProbBreakdown(); }
         polishHourlyList();
         runTideUiPolish();
         sanitizeDom();
@@ -3616,12 +4078,14 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
     document.body.classList.add("is-loading");
     setControlsLocked(true);
     hideDangerAlert();
+    hideProbBreakdown();
   } else {
     document.body.classList.remove("is-loading");
     if (state.data) {
       if (typeof window.renderSea === "function") window.renderSea();
       else {
         renderDangerAlertSynced();
+        renderProbBreakdownSynced();
         enhanceCondStatus();
         polishSeaConditions();
       }
@@ -3632,7 +4096,16 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
 
   document.addEventListener("click", function(ev) {
     var target = ev.target;
-    var btn = target && typeof target.closest === "function" ? target.closest('[data-retry-action="1"]') : null;
+    if (!target || typeof target.closest !== "function") return;
+    var pbBtn = target.closest("#probBreakdownToggle");
+    if (pbBtn) {
+      probBreakdownOpen = !probBreakdownOpen;
+      pbBtn.setAttribute("aria-expanded", probBreakdownOpen ? "true" : "false");
+      var pbBody = byId("probBreakdownBody");
+      if (pbBody) pbBody.hidden = !probBreakdownOpen;
+      return;
+    }
+    var btn = target.closest('[data-retry-action="1"]');
     if (!btn) return;
     ev.preventDefault();
     triggerRetry();
