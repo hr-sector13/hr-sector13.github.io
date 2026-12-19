@@ -12,9 +12,12 @@
   }
   *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html,body{ margin:0; padding:0; height:100%; overflow:hidden; background:var(--bg);
-    color:var(--ink); font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,sans-serif; }
+    color:var(--ink); font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
+    font-variant-numeric:tabular-nums; }
   #map{ position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:manipulation; }
   .num{ font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums; }
+  .panel, #readout, #legend, #scalebar, #loadpill, #stepper, #dLabel, #tlabel, #tapProbe,
+  .strip-head, .strip-axis, .slider-ticks{ font-variant-numeric:tabular-nums; }
   .ui{ position:fixed; z-index:10; }
   button{ font:inherit; color:var(--ink); background:none; border:none; cursor:pointer; }
 
@@ -217,6 +220,17 @@
     #readout:not(.ro-open) .ro-line,
     #readout:not(.ro-open) .ro-tag{ display:none; }
   }
+  /* ---- tap probe panel ---- */
+  #tapProbe{
+    position:fixed; z-index:9; pointer-events:none;
+    padding:6px 9px; border-radius:10px;
+    font-size:11.5px; line-height:1.45; color:var(--ink);
+    white-space:nowrap;
+  }
+  #tapProbe .tp-row{ display:flex; align-items:baseline; justify-content:space-between; gap:10px; }
+  #tapProbe .tp-k{ color:var(--dim); font-size:10.5px; }
+  #tapProbe .tp-v{ font-weight:700; text-align:right; }
+  #tapProbe .tp-nodata{ color:var(--dim); font-weight:600; font-size:11.5px; }
 </style>
 </head>
 <body>
@@ -268,6 +282,7 @@
 
 <div class="ui bl"><div id="legend" class="panel"></div></div>
 <div class="ui br"><div id="scalebar"></div></div>
+<div id="tapProbe" class="panel" hidden role="status" aria-live="polite"></div>
 
 <div class="ui panel strip">
   <div class="strip-head"><span>ホーム地点 ・ 24時間</span><span class="vals" id="stripVals"><span class="st-item"><i class="st-dot" style="background:#35e0a0" aria-hidden="true"></i>流速 <b class="num">—</b></span><span class="st-item"><i class="st-dot" style="background:#7cc7e8" aria-hidden="true"></i>波高 <b class="num">—</b></span></span></div>
@@ -332,7 +347,7 @@ try { uiSaved = JSON.parse(localStorage.getItem(UIKEY) || "{}"); } catch (e) { u
 const state = {
   view: "cur", layer: "primary", date: todayStr(), t: nowHours(),
   playing: false, wantPlay: !(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches),
-  sel: null, tap: null, homeMarker: uiSaved.homeMarker !== false, loaded: false,
+  sel: null, tap: null, probe: null, homeMarker: uiSaved.homeMarker !== false, loaded: false,
 };
 function todayStr() { const d = new Date(Date.now() + 9 * 3600 * 1000); return d.getUTCFullYear() + "-" + pad(d.getUTCMonth() + 1) + "-" + pad(d.getUTCDate()); }
 function nowHours() { const d = new Date(Date.now() + 9 * 3600 * 1000); return d.getUTCHours() + d.getUTCMinutes() / 60 + d.getUTCSeconds() / 3600; }
@@ -532,7 +547,7 @@ function resize() {
   DPR = Math.min(2, window.devicePixelRatio || 1);
   W = window.innerWidth; H = window.innerHeight;
   cv.width = W * DPR; cv.height = H * DPR;
-  setupProj(); draw(); drawStrip();
+  setupProj(); draw(); drawStrip(); updateProbePanel();
 }
 const D_SUB = 6, D_W = (D_NLON - 1) * D_SUB + 1, D_H = (D_NLAT - 1) * D_SUB + 1;
 const dOff = document.createElement("canvas");
@@ -738,7 +753,11 @@ function draw() {
     ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(hx, hy, 7, 0, 7); ctx.stroke();
     ctx.fillStyle = "#ffb35c"; ctx.beginPath(); ctx.arc(hx, hy, 3, 0, 7); ctx.fill();
   }
-  if (state.tap) {
+  if (state.probe) {
+    const [px2, py2] = xy(state.probe.lat, state.probe.lon);
+    ctx.strokeStyle = "#39e07a"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(px2, py2, 4.5, 0, 7); ctx.stroke();
+    ctx.fillStyle = "#eaf6fa"; ctx.beginPath(); ctx.arc(px2, py2, 2, 0, 7); ctx.fill();
+  } else if (state.tap) {
     const [tx2, ty2] = xy(state.tap.lat, state.tap.lon);
     ctx.strokeStyle = "#39e07a"; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(tx2, ty2, 9, 0, 7); ctx.stroke();
   }
@@ -766,6 +785,86 @@ function haversineKm(a, b) {
   const dp = (b.lat - a.lat) * Math.PI / 180, dl = (b.lon - a.lon) * Math.PI / 180;
   const h = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
   return 2 * R * Math.asin(Math.sqrt(h));
+}
+const DIR16 = ["北", "北北東", "北東", "東北東", "東", "東南東", "南東", "南南東",
+               "南", "南南西", "南西", "西南西", "西", "西北西", "北西", "北北西"];
+function dirTo16(deg) {
+  return DIR16[Math.round(((deg % 360) + 360) % 360 / 22.5) % 16];
+}
+function currentAt(lat, lon, t) {
+  if (lat < D_LAT0 || lat > D_LAT0 + 1.5 || lon < D_LON0 || lon > D_LON0 + 1.2) return null;
+  const e = elevAt(lat, lon);
+  if (e === null || e >= 0) return null;
+  const dd = dayData(state.date);
+  if (!dd.cur) return null;
+  const fx = (lon - D_LON0) / 0.3, fy = (lat - D_LAT0) / 0.3;
+  const j0 = Math.max(0, Math.min(3, Math.floor(fx))), i0 = Math.max(0, Math.min(4, Math.floor(fy)));
+  const tx = Math.min(1, Math.max(0, fx - j0)), ty = Math.min(1, Math.max(0, fy - i0));
+  let u = 0, v = 0, w = 0;
+  [[i0, j0, (1 - tx) * (1 - ty)], [i0, j0 + 1, tx * (1 - ty)], [i0 + 1, j0, (1 - tx) * ty], [i0 + 1, j0 + 1, tx * ty]].forEach(([i, j, wt]) => {
+    const p = { lat: GLATS[i], lon: GLONS[j] };
+    const s = dd.cur[key(p)]; if (!s || cellPos(s, p).land) return;
+    const sm = sampleUV(s, t); if (!sm) return;
+    u += sm.u * wt; v += sm.v * wt; w += wt;
+  });
+  if (w > 0) return { u: u / w, v: v / w };
+  let best = null, bd = 0.35 * 0.35;
+  for (const p of CUR_POINTS) {
+    const s = dd.cur[key(p)]; if (!s) continue;
+    const cp = cellPos(s, p); if (cp.land) continue;
+    const sm = sampleUV(s, t); if (!sm) continue;
+    const d2 = (cp.lat - lat) ** 2 + (cp.lon - lon) ** 2;
+    if (d2 < bd) { bd = d2; best = sm; }
+  }
+  return best;
+}
+function predictDrift1h(lat, lon, t) {
+  const KM_PER_DEG = 6371 * Math.PI / 180;
+  const steps = 12, dt = 1 / steps;
+  let curLat = lat, curLon = lon;
+  for (let k = 0; k < steps; k++) {
+    const tk = Math.min(24, t + (k + 0.5) * dt);
+    const c = currentAt(curLat, curLon, tk);
+    if (!c) break;
+    const nextLat = curLat + (c.v * dt) / KM_PER_DEG;
+    const cosLat = Math.max(0.1, Math.cos(curLat * Math.PI / 180));
+    const nextLon = curLon + (c.u * dt) / (KM_PER_DEG * cosLat);
+    const e = elevAt(nextLat, nextLon);
+    if (e === null || e >= 0) break;
+    curLat = nextLat;
+    curLon = nextLon;
+  }
+  return haversineKm({ lat, lon }, { lat: curLat, lon: curLon });
+}
+const tapProbeEl = document.getElementById("tapProbe");
+function updateProbePanel() {
+  if (!state.probe) {
+    if (!tapProbeEl.hidden) tapProbeEl.hidden = true;
+    return;
+  }
+  const sm = currentAt(state.probe.lat, state.probe.lon, state.t);
+  if (!sm) {
+    tapProbeEl.innerHTML = '<div class="tp-nodata">データなし</div>';
+  } else {
+    const sp = Math.hypot(sm.u, sm.v);
+    const dir16 = dirTo16(vecToDir(sm.u, sm.v));
+    const dist1h = predictDrift1h(state.probe.lat, state.probe.lon, state.t);
+    tapProbeEl.innerHTML =
+      '<div class="tp-row"><span class="tp-k">流向</span><span class="tp-v">' + dir16 + '</span></div>' +
+      '<div class="tp-row"><span class="tp-k">流速</span><span class="tp-v num" style="color:' + rampColor(CUR_RAMP, sp) + '">' + sp.toFixed(2) + ' km/h</span></div>' +
+      '<div class="tp-row"><span class="tp-k">1時間到達</span><span class="tp-v num">' + dist1h.toFixed(2) + ' km</span></div>';
+  }
+  tapProbeEl.hidden = false;
+  const [px, py] = xy(state.probe.lat, state.probe.lon);
+  const pw = tapProbeEl.offsetWidth || 120;
+  const ph = tapProbeEl.offsetHeight || 56;
+  let left = px - pw / 2;
+  let top = py - ph - 12;
+  if (top < 56) top = py + 12;
+  left = Math.max(10, Math.min(W - pw - 10, left));
+  top = Math.max(52, Math.min(H - ph - 10, top));
+  tapProbeEl.style.left = Math.round(left) + "px";
+  tapProbeEl.style.top = Math.round(top) + "px";
 }
 function depthText() {
   const p = state.tap || state.sel; if (!p) return "--";
@@ -962,7 +1061,7 @@ async function loadDay(date) {
   if (state.view === "wave") ensureWaves();
   if (state.layer !== "primary") ensureWind();
   if (state.wantPlay && !state.playing) setPlaying(true);
-  draw(); updateReadout(); drawStrip();
+  draw(); updateReadout(); drawStrip(); updateProbePanel();
   [shiftStr(date, -1), shiftStr(date, 1)].forEach((d2) => {
     if (d2 >= MIN_DATE && d2 <= maxDateStr() && dayData(d2).curState === "idle") fetchCurrents(d2, null).catch(() => { dayData(d2).curState = "idle"; });
   });
@@ -997,11 +1096,11 @@ function updateDateUI() {
 }
 function setDate(s) {
   if (s < MIN_DATE || s > maxDateStr() || s === state.date) { updateDateUI(); return; }
-  state.date = s; state.sel = null; state.tap = null;
+  state.date = s; state.sel = null; state.tap = null; state.probe = null;
   state.loaded = dayData(s).curState === "done";
   playBtn.disabled = !state.loaded; slider.disabled = !state.loaded;
   if (!state.loaded) setPlaying(false);
-  updateDateUI(); loadDay(s); draw(); updateReadout(); drawStrip();
+  updateDateUI(); loadDay(s); draw(); updateReadout(); drawStrip(); updateProbePanel();
 }
 document.getElementById("dPrev").addEventListener("click", () => setDate(shiftStr(state.date, -1)));
 document.getElementById("dNext").addEventListener("click", () => setDate(shiftStr(state.date, 1)));
@@ -1032,7 +1131,7 @@ document.getElementById("stOk").addEventListener("click", () => {
 document.getElementById("stCancel").addEventListener("click", () => { stepper.hidden = true; });
 const layerSeg = document.getElementById("layerSeg");
 function setView(v) {
-  state.view = v; state.layer = "primary"; state.sel = null; state.tap = null;
+  state.view = v; state.layer = "primary"; state.sel = null; state.tap = null; state.probe = null;
   document.getElementById("viewCur").classList.toggle("on", v === "cur");
   document.getElementById("viewWave").classList.toggle("on", v === "wave");
   layerSeg.querySelector('[data-layer="primary"]').textContent = v === "cur" ? "海流" : "波";
@@ -1040,7 +1139,7 @@ function setView(v) {
   setupProj(); buildLegend();
   if (v === "wave") ensureWaves();
   selectAt(HOME.lat, HOME.lon, true);
-  draw(); updateReadout(); drawStrip();
+  draw(); updateReadout(); drawStrip(); updateProbePanel();
 }
 document.getElementById("viewCur").addEventListener("click", () => setView("cur"));
 document.getElementById("viewWave").addEventListener("click", () => setView("wave"));
@@ -1056,11 +1155,22 @@ function syncHomeToggle() {
   homeToggle.setAttribute("aria-pressed", String(state.homeMarker));
 }
 homeToggle.addEventListener("click", () => {
+  if (state.probe) {
+    state.probe = null;
+    if (!state.homeMarker) {
+      state.homeMarker = true;
+      try { localStorage.setItem(UIKEY, JSON.stringify({ homeMarker: state.homeMarker })); } catch (e) {}
+      syncHomeToggle();
+    }
+    selectAt(HOME.lat, HOME.lon, true);
+    updateProbePanel();
+    return;
+  }
   state.homeMarker = !state.homeMarker;
   try { localStorage.setItem(UIKEY, JSON.stringify({ homeMarker: state.homeMarker })); } catch (e) {}
   syncHomeToggle(); draw();
 });
-slider.addEventListener("input", () => { state.t = parseFloat(slider.value); syncTimeUI(); draw(); updateReadout(); drawStrip(); });
+slider.addEventListener("input", () => { state.t = parseFloat(slider.value); syncTimeUI(); draw(); updateReadout(); drawStrip(); updateProbePanel(); });
 playBtn.addEventListener("click", () => setPlaying(!state.playing));
 retryBtn.addEventListener("click", () => loadDay(state.date));
 /* §39: 地点パネルの開閉（モバイルでは畳んだ状態が既定。PC幅では CSS の
@@ -1074,13 +1184,58 @@ readoutEl.addEventListener("click", toggleReadout);
 readoutEl.addEventListener("keydown", (e) => {
   if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleReadout(); }
 });
-cv.addEventListener("pointerdown", (e) => { const p = inv(e.clientX, e.clientY); selectAt(p.lat, p.lon, false); });
+/* タップ判定・ドラッグ（パン）判定しきい値 */
+const TAP_MAX_MOVE_PX = 10;
+const TAP_MAX_DURATION_MS = 300;
+const SAME_TAP_RADIUS_PX = 20;
+const activePointers = new Set();
+let tapTrack = null;
+function handleMapTap(clientX, clientY) {
+  if (state.probe) {
+    const [px, py] = xy(state.probe.lat, state.probe.lon);
+    if (Math.hypot(clientX - px, clientY - py) <= SAME_TAP_RADIUS_PX) {
+      state.probe = null;
+      selectAt(HOME.lat, HOME.lon, true);
+      updateProbePanel();
+      return;
+    }
+  }
+  const p = inv(clientX, clientY);
+  state.probe = { lat: p.lat, lon: p.lon };
+  selectAt(p.lat, p.lon, false);
+  updateProbePanel();
+}
+cv.addEventListener("pointerdown", (e) => {
+  if (e.pointerType === "mouse" && e.button !== 0) return;
+  activePointers.add(e.pointerId);
+  if (activePointers.size > 1) {
+    if (tapTrack) tapTrack.cancelled = true;
+    return;
+  }
+  tapTrack = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, dragged: false, cancelled: false };
+});
+cv.addEventListener("pointermove", (e) => {
+  if (!tapTrack || tapTrack.id !== e.pointerId) return;
+  if (Math.hypot(e.clientX - tapTrack.x, e.clientY - tapTrack.y) > TAP_MAX_MOVE_PX) tapTrack.dragged = true;
+});
+function endMapPointer(e, isCancel) {
+  activePointers.delete(e.pointerId);
+  if (!tapTrack || tapTrack.id !== e.pointerId) return;
+  const tr = tapTrack;
+  tapTrack = null;
+  if (isCancel || tr.cancelled || tr.dragged) return;
+  if (Math.hypot(e.clientX - tr.x, e.clientY - tr.y) > TAP_MAX_MOVE_PX) return;
+  if ((e.timeStamp - tr.t) > TAP_MAX_DURATION_MS) return;
+  handleMapTap(e.clientX, e.clientY);
+}
+window.addEventListener("pointerup", (e) => endMapPointer(e, false));
+window.addEventListener("pointercancel", (e) => endMapPointer(e, true));
 let lastTs = 0;
 function loop(ts) {
   if (state.playing) {
     const dt = Math.min(100, ts - lastTs);
     state.t = (state.t + dt * 24 / 30000) % 24;
-    syncTimeUI(); draw(); updateReadout(); drawStrip();
+    syncTimeUI(); draw(); updateReadout(); drawStrip(); updateProbePanel();
   }
   lastTs = ts;
   requestAnimationFrame(loop);
