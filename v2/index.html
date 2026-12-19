@@ -579,6 +579,11 @@
       .danger-alert.is-caution {
         border-color: var(--prob-mid); background: var(--alert-caution-bg); color: var(--alert-caution-ink);
       }
+      .danger-alert.is-caution.is-upcoming {
+        padding: 8px 14px 8px 17px;
+        font-size: 13px; font-weight: 700;
+        border-color: rgba(214, 118, 8, 0.45);
+      }
 
       /* ---- desktop date nav (top) ---- */
       .datenav-top { display: none; }
@@ -3031,11 +3036,75 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
     }
   }
 
+  // Existing danger/caution thresholds from renderDangerAlert() (unchanged)
+  var DANGER_WAVE_THRESHOLD = 1.8;
+  var CAUTION_SWELL_PERIOD = 8;
+  var CAUTION_SWELL_WAVE = 1.2;
+
+  function hideDangerAlert() {
+    var el = byId("dangerAlert");
+    if (!el) return;
+    el.hidden = true;
+    el.textContent = "";
+    el.className = "danger-alert";
+  }
+
+  function renderDangerAlertSynced() {
+    var el = byId("dangerAlert");
+    if (!el) return;
+    hideDangerAlert();
+    if ((isInitialLoading && !state.data) || state.loadError || !state.data) return;
+
+    var series = (typeof daySeries === "function") ? daySeries(state.date) : null;
+    var hasSeries = Array.isArray(series) && series.length > 0;
+    if (!hasSeries) return;
+
+    var selH = (typeof selectedChipHour === "function") ? selectedChipHour(series) : null;
+    var row = (isFiniteNum(selH) && series[selH]) ? series[selH] : null;
+    if (!row || !isFiniteNum(row.wave)) return;
+
+    var displayHour = isFiniteNum(row.hour) ? row.hour : selH;
+
+    if (row.wave >= DANGER_WAVE_THRESHOLD) {
+      el.className = "danger-alert is-danger";
+      el.textContent = "危険：波高 " + row.wave.toFixed(2) + "m（" + displayHour + "時）— 立ち込みは控えてください";
+      el.hidden = false;
+      return;
+    }
+
+    // Selected hour is below danger threshold: check for a later hour on the same date reaching >= 1.8m
+    var upcomingDanger = null;
+    for (var i = 0; i < series.length; i++) {
+      var r = series[i];
+      if (!r || !isFiniteNum(r.wave)) continue;
+      var rHour = isFiniteNum(r.hour) ? r.hour : i;
+      if (rHour <= displayHour || r.wave < DANGER_WAVE_THRESHOLD) continue;
+      if (!upcomingDanger || rHour < upcomingDanger.hour) {
+        upcomingDanger = { hour: rHour, wave: r.wave };
+      }
+    }
+    if (upcomingDanger) {
+      el.className = "danger-alert is-caution is-upcoming";
+      el.textContent = "注意：このあと" + upcomingDanger.hour + "時に波高 " + upcomingDanger.wave.toFixed(2) + "mの予報";
+      el.hidden = false;
+      return;
+    }
+
+    // Existing swell caution for the selected hour (swellPeriod >= 8s && wave >= 1.2m)
+    if (isFiniteNum(row.swellPeriod) && row.swellPeriod >= CAUTION_SWELL_PERIOD && row.wave >= CAUTION_SWELL_WAVE) {
+      el.className = "danger-alert is-caution";
+      el.textContent = "注意：周期 " + Math.round(row.swellPeriod) + " 秒のうねりと波高 " +
+        row.wave.toFixed(2) + "m（" + displayHour + "時）— セットの大波に注意してください";
+      el.hidden = false;
+    }
+  }
+
   function applyLoadingGuard() {
     document.body.classList.add("is-loading");
     syncSpotControls();
     syncDateFallback();
     setControlsLocked(true);
+    hideDangerAlert();
     updateSeaTargetTime(null, null, false);
     var spotChip = document.querySelector("#dateMeta .chip.chip-skel b");
     if (spotChip) spotChip.textContent = getSpotName();
@@ -3052,6 +3121,7 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
     syncSpotControls();
     syncDateFallback();
     setControlsLocked(true);
+    hideDangerAlert();
     updateSeaTargetTime(null, null, false);
 
     var msg = customMsg || getErrorMessage();
@@ -3283,6 +3353,7 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
   }
 
   var origRenderAll = typeof window.renderAll === "function" ? window.renderAll : null;
+  var origRenderDangerAlert = typeof window.renderDangerAlert === "function" ? window.renderDangerAlert : null;
   var origRenderSea = typeof window.renderSea === "function" ? window.renderSea : null;
   var origRenderHeader = typeof window.renderHeader === "function" ? window.renderHeader : null;
   var origRenderHourly = typeof window.renderHourly === "function" ? window.renderHourly : null;
@@ -3290,6 +3361,17 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
   var origRenderChart = typeof window.renderChart === "function" ? window.renderChart : null;
   var origRenderNotice = typeof window.renderNotice === "function" ? window.renderNotice : null;
   var origRenderBest = typeof window.renderBest === "function" ? window.renderBest : null;
+
+  if (origRenderDangerAlert) {
+    window.renderDangerAlert = function() {
+      try {
+        renderDangerAlertSynced();
+      } catch (e) {
+        hideDangerAlert();
+      }
+      sanitizeDom();
+    };
+  }
 
   if (origRenderSea) {
     window.renderSea = function(bundle) {
@@ -3303,6 +3385,7 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
         return;
       }
       try {
+        renderDangerAlertSynced();
         renderSeaSynced(bundle);
         var cs = byId("condStatus");
         if (cs) cs.dataset.baseStatusHtml = cs.innerHTML;
@@ -3532,11 +3615,13 @@ html[data-hatch-view="widget"] .sw-update-bar { display: none; }
   if (isInitialLoading) {
     document.body.classList.add("is-loading");
     setControlsLocked(true);
+    hideDangerAlert();
   } else {
     document.body.classList.remove("is-loading");
     if (state.data) {
       if (typeof window.renderSea === "function") window.renderSea();
       else {
+        renderDangerAlertSynced();
         enhanceCondStatus();
         polishSeaConditions();
       }
