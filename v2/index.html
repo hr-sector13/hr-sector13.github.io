@@ -219,8 +219,8 @@
       body.sea-only .r-prob-row, body.sea-only .prob-acc,
       body.sea-only .best-panel, body.sea-only .prob-only { display: none; }
       .brand-side {
-        display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto;
-        align-items: center; justify-items: end; column-gap: 8px; row-gap: 3px;
+        display: grid; grid-template-columns: auto auto auto; grid-template-rows: auto auto;
+        align-items: center; justify-items: end; column-gap: 6px; row-gap: 3px;
         flex: none; min-width: 0; max-width: 100%;
       }
       .brand-ig {
@@ -257,6 +257,21 @@
         .theme-trigger:hover { background: var(--surface-2); color: var(--ink); border-color: var(--line); }
       }
       .theme-trigger:active { background: var(--surface-2); opacity: 0.85; }
+      /* ---- info trigger (ヘッダー右端の小さな「i」ボタン) ---- */
+      .info-trigger {
+        grid-column: 3; grid-row: 1;
+        display: inline-flex; align-items: center; justify-content: center;
+        width: 30px; height: 30px; min-height: 30px; padding: 0;
+        border: 1px solid var(--border); border-radius: var(--radius-s);
+        background: var(--surface); color: var(--ink-2);
+        cursor: pointer; line-height: 1;
+        transition: background 120ms ease-out, color 120ms ease-out, border-color 120ms ease-out, opacity 110ms ease-out;
+      }
+      .info-trigger[aria-expanded="true"] { background: var(--surface-2); color: var(--ink); border-color: var(--line); }
+      @media (hover: hover) and (pointer: fine) {
+        .info-trigger:hover { background: var(--surface-2); color: var(--ink); border-color: var(--line); }
+      }
+      .info-trigger:active { background: var(--surface-2); opacity: 0.85; }
       .theme-switch {
         position: absolute; top: calc(100% + 4px); right: 0; z-index: 50;
         display: flex; flex-direction: column; min-width: 108px;
@@ -290,8 +305,9 @@
         .brand-lockup .b-name { font-size: 24px; }
         .brand-lockup svg { width: 176px; }
         .brand-hr { width: 70px; }
-        .brand-side { column-gap: 6px; }
+        .brand-side { column-gap: 5px; }
         .theme-trigger { padding: 0 6px; }
+        .info-trigger { width: 28px; }
       }
       @media (max-width: 420px) {
         .brand-band { gap: 10px; }
@@ -1389,6 +1405,87 @@ section.panel[aria-label="海況パネル"] { margin-top: 7px; }
   section.panel[aria-label="海況パネル"] { margin-top: 10px; }
 }
 
+/* ===== info modal / sheet (β版・免責事項・データ出典) ===== */
+.info-modal {
+  position: fixed; inset: 0; z-index: 90;
+  display: flex; align-items: flex-end; justify-content: center;
+  padding: 12px 12px 0;
+  background: rgba(10, 23, 32, 0.52);
+  -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
+}
+.info-modal[hidden] { display: none; }
+:root[data-theme="dark"] .info-modal { background: rgba(4, 10, 15, 0.72); }
+html[data-hatch-view="widget"] .info-modal { display: none; }
+.info-sheet {
+  width: 100%; max-width: 480px;
+  max-height: 84dvh; overflow-y: auto; overscroll-behavior: contain;
+  background: var(--surface); color: var(--ink);
+  border: 1px solid var(--border); border-bottom: none;
+  border-radius: 12px 12px 0 0;
+  box-shadow: 0 -8px 28px rgba(10, 23, 32, 0.24);
+  padding: 14px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+}
+:root[data-theme="dark"] .info-sheet { box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.56); }
+.info-sheet-head {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+  padding-bottom: 10px; border-bottom: 1px solid var(--border-soft);
+}
+.info-sheet-titles { min-width: 0; }
+.info-sheet-title {
+  margin: 2px 0 0; font-size: 16px; font-weight: 700; line-height: 1.3;
+  color: var(--ink); display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+}
+.info-beta-badge {
+  display: inline-flex; align-items: center;
+  padding: 1px 6px; border-radius: 4px;
+  border: 1px solid var(--border); background: var(--gold-tint); color: var(--gold-ink);
+  font-family: var(--font-num); font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; line-height: 1.4;
+}
+.info-close {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 30px; height: 30px; padding: 0;
+  border: 1px solid var(--border); border-radius: var(--radius-s);
+  background: var(--surface); color: var(--ink-2);
+  font-size: 18px; line-height: 1; cursor: pointer;
+  transition: background 120ms ease-out, color 120ms ease-out, border-color 120ms ease-out;
+}
+@media (hover: hover) and (pointer: fine) {
+  .info-close:hover { background: var(--surface-2); color: var(--ink); border-color: var(--line); }
+}
+.info-close:active { background: var(--surface-2); opacity: 0.85; }
+.info-sec { padding: 11px 0; border-bottom: 1px solid var(--border-soft); }
+.info-sec:last-child { border-bottom: none; padding-bottom: 2px; }
+.info-sec-head {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+  margin: 0 0 5px;
+}
+.info-sec h3 { margin: 0; font-size: 13px; font-weight: 700; color: var(--ink); letter-spacing: 0.03em; }
+.info-sec .reg { font-size: 9.5px; letter-spacing: 0.14em; }
+.info-sec p { margin: 0; font-size: 12.5px; line-height: 1.65; color: var(--ink-2); }
+.info-src-list {
+  margin: 0; padding: 0; list-style: none;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.info-src-list li {
+  font-size: 12px; line-height: 1.55; color: var(--ink-2);
+  padding-left: 10px; position: relative;
+}
+.info-src-list li::before {
+  content: ""; position: absolute; left: 0; top: 0.62em;
+  width: 4px; height: 4px; border-radius: 50%; background: var(--line);
+}
+.info-src-list strong { color: var(--ink); font-weight: 700; }
+.info-subnote { margin-top: 8px !important; font-size: 11px !important; color: var(--dim) !important; line-height: 1.55 !important; }
+@media (min-width: 600px) {
+  .info-modal { align-items: center; padding: 20px; }
+  .info-sheet {
+    border-bottom: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: 0 12px 36px rgba(10, 23, 32, 0.28);
+    padding: 16px 20px 18px;
+  }
+}
+
 </style>
     
 
@@ -1434,6 +1531,9 @@ section.panel[aria-label="海況パネル"] { margin-top: 7px; }
               <button type="button" data-theme-pref="auto" aria-pressed="false"><span class="tm-ico" aria-hidden="true"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5v11a5.5 5.5 0 0 0 0-11Z" fill="currentColor" stroke="none"/></svg></span><span>自動</span></button>
             </div>
           </div>
+          <button type="button" class="info-trigger" id="infoTrigger" aria-haspopup="dialog" aria-expanded="false" aria-controls="infoModal" aria-label="アプリ情報・免責事項・データ出典" title="アプリ情報・免責事項・データ出典">
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 7.3v3.5"/><circle cx="8" cy="4.9" r="0.6" fill="currentColor" stroke="none"/></svg>
+          </button>
           <a class="brand-ig" href="https://www.instagram.com/hiromi.hanaoka" target="_blank" rel="noopener noreferrer" aria-label="ひろみのInstagram（@hiromi.hanaoka）">@hiromi.hanaoka</a>
         </div>
       </div>
@@ -1689,6 +1789,40 @@ section.panel[aria-label="海況パネル"] { margin-top: 7px; }
       <button class="today-btn" id="todayBtn" type="button">今日</button>
       <button class="step-btn" id="nextBtn" type="button" aria-label="翌日"><span class="arr">›</span></button>
     </nav>
+
+    <div class="info-modal" id="infoModal" hidden>
+      <div class="info-sheet" role="dialog" aria-modal="true" aria-labelledby="infoModalTitle">
+        <div class="info-sheet-head">
+          <div class="info-sheet-titles">
+            <div class="reg">APP INFO — NOTICE</div>
+            <h2 class="info-sheet-title" id="infoModalTitle">TIDEREAD について<span class="info-beta-badge">β版</span></h2>
+          </div>
+          <button type="button" class="info-close" id="infoCloseBtn" aria-label="閉じる">×</button>
+        </div>
+
+        <section class="info-sec" aria-label="β版について">
+          <div class="info-sec-head"><h3>β版について</h3><span class="reg">BETA</span></div>
+          <p>本アプリはβ版です。期待値スコアや判定基準は検証・調整中です。</p>
+        </section>
+
+        <section class="info-sec" aria-label="免責事項">
+          <div class="info-sec-head"><h3>免責事項</h3><span class="reg">DISCLAIMER</span></div>
+          <p>本アプリの情報は参考値であり、釣果・安全を保証するものではありません。釣行・立ち入り・撤退の最終判断は必ず現地の状況と公式情報をご確認のうえ自己責任でお願いします。</p>
+        </section>
+
+        <section class="info-sec" aria-label="データ出典">
+          <div class="info-sec-head"><h3>データ出典</h3><span class="reg">DATA SOURCES</span></div>
+          <ul class="info-src-list">
+            <li><strong>Open-Meteo Marine API</strong>：波・うねり・水温・海流のモデル値（メイン画面・DRIFTREAD）</li>
+            <li><strong>Open-Meteo Forecast / Historical Forecast / Archive API</strong>：風・気圧・降水・気温・日の出入りのモデル値（JMAモデル等／メイン画面・DRIFTREAD）</li>
+            <li><strong>気象庁</strong>：アメダス（直前雨量の実測補完）、高解像度降水ナウキャスト・降水短時間予報・降水15時間予報（雨雲レーダー）</li>
+            <li><strong>国土地理院</strong>：地理院タイル・淡色地図（雨雲レーダーの背景地図）</li>
+            <li><strong>NOAA ETOPO1</strong>：水深スナップショット（DRIFTREADの水深表示・陸判定）</li>
+          </ul>
+          <p class="info-subnote">※潮位は4分潮（M2・S2・K1・O1）調和モデルによる推算・相対値、日の出入りはNOAA太陽計算による近似値を含みます。</p>
+        </section>
+      </div>
+    </div>
 
     <script>(function(){
       var net = window.__tidereadNet = { lastErrorKind: null };
@@ -3677,6 +3811,48 @@ section.panel[aria-label="海況パネル"] { margin-top: 7px; }
       }
     }
   };
+})();</script>
+<script>(function(){
+  var trigger = document.getElementById("infoTrigger");
+  var modal = document.getElementById("infoModal");
+  var closeBtn = document.getElementById("infoCloseBtn");
+  if (!trigger || !modal) return;
+  var prevOverflow = "";
+  function openModal() {
+    if (!modal.hidden) return;
+    prevOverflow = document.body.style.overflow;
+    modal.hidden = false;
+    trigger.setAttribute("aria-expanded", "true");
+    document.body.style.overflow = "hidden";
+    if (closeBtn) {
+      try { closeBtn.focus(); } catch (e) {}
+    }
+  }
+  function closeModal(restoreFocus) {
+    if (modal.hidden) return;
+    modal.hidden = true;
+    trigger.setAttribute("aria-expanded", "false");
+    document.body.style.overflow = prevOverflow;
+    if (restoreFocus) {
+      try { trigger.focus(); } catch (e) {}
+    }
+  }
+  trigger.addEventListener("click", function() {
+    if (modal.hidden) openModal();
+    else closeModal(true);
+  });
+  if (closeBtn) {
+    closeBtn.addEventListener("click", function() { closeModal(true); });
+  }
+  modal.addEventListener("click", function(e) {
+    if (e.target === modal) closeModal(true);
+  });
+  document.addEventListener("keydown", function(e) {
+    if (e.key === "Escape" && !modal.hidden) {
+      e.preventDefault();
+      closeModal(true);
+    }
+  });
 })();</script>
 <script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){});});}</script>
 </body>
