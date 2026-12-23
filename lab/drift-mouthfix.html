@@ -1,0 +1,1871 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>DRIFTREAD（漂読）</title>
+<style>
+  :root{
+    --bg:#062539; --panel:rgba(5,30,46,.85); --panel-line:rgba(130,200,220,.22);
+    --ink:#eaf6fa; --dim:#9db9c6; --acc:#3fe0c5; --acc-dim:#0d5a4a; --warm:#ffb35c;
+  }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ margin:0; padding:0; height:100%; overflow:hidden; background:var(--bg);
+    color:var(--ink); font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
+    font-variant-numeric:tabular-nums; }
+  #map{ position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:manipulation; }
+  .num{ font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums; }
+  .panel, #readout, #legend, #scalebar, #loadpill, #stepper, #dLabel, #tlabel, #tapProbe,
+  .strip-head, .strip-axis, .slider-ticks{ font-variant-numeric:tabular-nums; }
+  .ui{ position:fixed; z-index:10; }
+  button{ font:inherit; color:var(--ink); background:none; border:none; cursor:pointer; }
+
+  /* ---- loading ---- */
+  #loadbar{ position:fixed; top:0; left:0; right:0; height:3px; z-index:40; background:rgba(255,255,255,.08); }
+  #loadfill{ height:100%; width:0%; background:var(--acc); transition:width .25s; }
+  #loadpill{ top:calc(54px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%); background:var(--panel);
+    border:1px solid var(--panel-line); border-radius:999px; padding:5px 14px; font-size:12px; color:var(--dim); white-space:nowrap; }
+  #loadpill .num{ color:var(--ink); }
+  #retry{ position:fixed; z-index:41; top:50%; left:50%; transform:translate(-50%,-50%);
+    background:var(--panel); border:1px solid var(--acc); color:var(--acc); border-radius:10px;
+    padding:12px 26px; font-size:15px; min-height:44px; }
+
+  /* ---- top bar (Row 1: back pill / date bar / H&R logo) ---- */
+  .topbar{
+    top:calc(8px + env(safe-area-inset-top)); left:10px; right:10px; z-index:15;
+    display:flex; align-items:center; justify-content:space-between; gap:8px;
+    pointer-events:none;
+  }
+  .topbar > *{ pointer-events:auto; }
+  .back-pill{
+    display:inline-flex; align-items:center; gap:5px; flex:none;
+    min-height:34px; padding:0 12px; border-radius:999px;
+    background:var(--panel); border:1px solid var(--panel-line);
+    color:var(--ink); text-decoration:none;
+    font-size:12.5px; font-weight:700; letter-spacing:.05em; white-space:nowrap;
+    backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
+    transition:border-color .15s, color .15s;
+  }
+  .back-pill .arr{ color:var(--acc); font-size:13px; line-height:1; }
+  .back-pill:hover, .back-pill:focus-visible{ border-color:var(--acc); color:#fff; outline:none; }
+
+  /* ---- top-left stack (Row 2 left) ---- */
+  .tl{ top:calc(56px + env(safe-area-inset-top)); left:10px; display:flex; flex-direction:column; gap:7px; align-items:flex-start; }
+  .brand-box{
+    background:rgba(5,28,43,.72);
+    border:1px solid rgba(130,200,220,.20);
+    border-radius:10px;
+    padding:5px 11px 6px;
+    backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
+  }
+  .t-kana{ font-size:10.5px; letter-spacing:.5em; color:var(--dim); line-height:1.25; }
+  .t-name{ font-size:23px; font-weight:700; letter-spacing:.14em; line-height:1.1;
+    border-bottom:2px solid var(--acc); padding-bottom:2px; }
+  .seg{ display:flex; align-items:center; background:var(--panel); border:1px solid var(--panel-line); border-radius:10px; padding:3px; gap:2px;
+    backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); }
+  .seg button{ min-height:34px; padding:4px 15px; border-radius:7px; font-size:14px; color:var(--dim); white-space:nowrap; }
+  .seg button.on{ background:var(--acc-dim); color:var(--acc); font-weight:700; }
+  .seg-sub{ padding:2px 3px 2px 6px; background:rgba(5,28,43,.78); border-color:rgba(130,200,220,.18); }
+  .seg-sub .seg-tag{
+    display:inline-flex; align-items:center; gap:3px; flex:none;
+    font-size:10px; font-weight:600; letter-spacing:.04em; color:var(--dim);
+    padding-right:6px; margin-right:2px; border-right:1px solid rgba(130,200,220,.20);
+    white-space:nowrap; user-select:none;
+  }
+  .seg-sub .seg-tag svg{ width:11px; height:11px; opacity:.85; flex:none; }
+  .seg-sub button{ min-height:30px; padding:3px 10px; font-size:12.5px; }
+  .seg-sub button.on{ background:rgba(63,224,197,.15); color:#aef4e7; font-weight:700; }
+  .chip{ background:var(--panel); border:1px solid var(--panel-line); border-radius:10px;
+    min-height:32px; padding:4px 13px; font-size:12.5px; color:var(--dim);
+    backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); }
+  .chip.on{ color:var(--acc); border-color:var(--acc); }
+  .chip.is-unset{ color:var(--dim); border-color:rgba(130,200,220,.18); background:rgba(5,28,43,.72); }
+
+  /* ---- date bar (centered in Row 1) ---- */
+  .datebar{ position:relative; flex:0 1 auto; }
+  .datebar .bar{ display:flex; align-items:center; gap:2px; background:var(--panel);
+    border:1px solid var(--panel-line); border-radius:10px; padding:3px;
+    backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); }
+  .datebar button{ min-height:32px; min-width:34px; padding:3px 9px; border-radius:7px; font-size:15px; }
+  .datebar button:disabled{ opacity:.3; cursor:default; }
+  #dLabel{ font-weight:700; letter-spacing:.05em; white-space:nowrap; }
+  #stepper{ position:absolute; top:calc(100% + 6px); left:50%; transform:translateX(-50%);
+    background:var(--panel); border:1px solid var(--panel-line); border-radius:10px; padding:8px 10px;
+    backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); }
+  #stepper .row{ display:flex; align-items:center; gap:6px; margin:2px 0; }
+  #stepper .row span.lab{ width:2em; color:var(--dim); font-size:13px; }
+  #stepper .row .val{ min-width:3.2em; text-align:center; font-size:16px; }
+  #stepper .row button{ min-width:38px; min-height:32px; border:1px solid var(--panel-line); border-radius:7px; font-size:13px; }
+  #stepper .acts{ display:flex; gap:6px; margin-top:8px; }
+  #stepper .acts button{ flex:1; min-height:36px; border:1px solid var(--panel-line); border-radius:7px; }
+  #stepper .acts #stOk{ color:var(--acc); border-color:var(--acc); }
+
+  /* ---- top-right readout (Row 2 right) ---- */
+  .hrlogo{ width:auto; height:37px; border-radius:6px; display:block; flex:none; }
+  .tr{ top:calc(56px + env(safe-area-inset-top)); right:10px; display:flex; flex-direction:column; align-items:flex-end; gap:8px; }
+  .panel{ background:var(--panel); border:1px solid var(--panel-line); border-radius:12px; padding:10px 12px;
+    backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); }
+  #readout{ display:flex; gap:10px; align-items:flex-start; min-width:158px; }
+  #compass{ flex:none; }
+  #readout.is-unset #needle{ opacity:.28; }
+  .ro-main{ text-align:left; }
+  .ro-scope{
+    display:inline-flex; align-items:center; gap:4px; margin-bottom:2px;
+    font-size:10.5px; font-weight:700; letter-spacing:.04em; color:var(--dim); line-height:1.2;
+    white-space:nowrap;
+  }
+  .ro-scope.is-sel{ color:#9ef0bd; }
+  .ro-scope.is-unset{ color:var(--dim); }
+  .ro-dot{ width:5px; height:5px; border-radius:50%; flex:none; background:var(--warm); }
+  .ro-scope.is-sel .ro-dot{ background:#39e07a; }
+  .ro-scope.is-unset .ro-dot{ background:rgba(157,185,198,.45); }
+  .ro-dir{ font-size:27px; font-weight:700; line-height:1.05; }
+  .ro-dir sup{ font-size:14px; color:var(--dim); }
+  .ro-big{ font-size:24px; font-weight:700; line-height:1.15; white-space:nowrap; }
+  .ro-unit{ font-size:13px; color:var(--dim); font-weight:500; }
+  .ro-line{ font-size:13.5px; color:var(--ink); line-height:1.45; white-space:nowrap; }
+  .ro-line .k{ color:var(--dim); font-size:12px; }
+  .ro-hint{ font-size:11.5px; color:var(--dim); }
+  .ro-tag{ display:inline-block; margin-top:3px; font-size:11px; color:var(--acc);
+    border:1px solid var(--acc-dim); border-radius:999px; padding:1px 8px; }
+
+  /* ---- legend / scale ---- */
+  .bl{ left:10px; bottom:196px; max-width:206px; }
+  #legend{ padding:8px 11px; font-size:11.5px; color:var(--dim); }
+  #legend .bar{ height:8px; border-radius:4px; margin:3px 0 1px; }
+  #legend .ticks{ display:flex; justify-content:space-between; font-size:10.5px; }
+  #legend .sec{ margin-top:6px; }
+  #legend .src{ margin-top:5px; font-size:10px; line-height:1.38; }
+  #legend .barb-grid{ display:grid; grid-template-columns:repeat(4,1fr); gap:2px; align-items:end; text-align:center; margin-top:3px; }
+  #legend .barb-item{ display:flex; flex-direction:column; align-items:center; gap:1px; font-size:10.5px; }
+  #legend .barb-item svg{ width:28px; height:16px; display:block; }
+  #legend .mk-row{ display:flex; align-items:center; gap:8px; margin-top:6px; padding-top:5px;
+    border-top:1px solid rgba(130,200,220,.16); font-size:10.5px; color:var(--dim); white-space:nowrap; }
+  #legend .mk-item{ display:inline-flex; align-items:center; gap:4px; }
+  #legend .mk-home{ width:10px; height:10px; border-radius:50%; border:1.5px solid #fff;
+    background:radial-gradient(circle,#ffb35c 0 42%,transparent 45%); flex:none; }
+  #legend .mk-sel{ width:10px; height:10px; border-radius:50%; border:1.4px solid #39e07a;
+    background:radial-gradient(circle,#39e07a 0 42%,transparent 45%); flex:none; }
+  .br{ right:10px; bottom:196px; text-align:center; }
+  #scalebar{ font-size:10.5px; color:var(--dim); }
+  #scalebar .track{ display:flex; height:5px; border:1px solid rgba(220,240,248,.5); border-top:none; }
+  #scalebar .track div{ flex:1; }
+  #scalebar .track div:first-child{ background:rgba(220,240,248,.45); }
+  #scalebar .labs{ display:flex; justify-content:space-between; }
+
+  /* ---- home strip + play bar ---- */
+  .strip{ left:50%; transform:translateX(-50%); bottom:76px; width:min(700px, calc(100% - 20px)); padding:8px 12px 5px; }
+  .strip-head{ display:flex; justify-content:space-between; align-items:baseline; gap:6px; flex-wrap:wrap;
+    font-size:12.5px; color:var(--dim); margin-bottom:2px; }
+  .strip-head .st-title{ display:inline-flex; align-items:center; gap:5px; }
+  .strip-head .vals{ display:inline-flex; align-items:center; gap:9px; flex-wrap:wrap; color:var(--ink); font-size:12.5px; }
+  .strip-head .vals b{ font-weight:700; }
+  .strip-head .st-item{ display:inline-flex; align-items:center; gap:4px; white-space:nowrap; }
+  .strip-head .st-dot{ width:7px; height:7px; border-radius:50%; flex:none; }
+  .strip-head .st-hint{ font-size:10px; color:var(--dim); font-weight:400; }
+  #stripCv{ width:100%; height:52px; display:block; }
+  .strip-axis{ display:flex; justify-content:space-between; font-size:10.5px; color:var(--dim); }
+  .playbar{ left:50%; transform:translateX(-50%); bottom:calc(10px + env(safe-area-inset-bottom));
+    width:min(700px, calc(100% - 20px)); display:flex; align-items:center; gap:12px; padding:8px 14px; }
+  #playBtn{ flex:none; width:46px; height:46px; border-radius:50%; border:2px solid var(--acc);
+    color:var(--acc); font-size:17px; line-height:1; }
+  #playBtn:disabled{ opacity:.35; }
+  .slider-wrap{ flex:1; }
+  #tslider{ width:100%; accent-color:var(--acc); height:28px; margin:0; }
+  #tslider:disabled{ opacity:.35; }
+  .slider-ticks{ display:flex; justify-content:space-between; font-size:10.5px; color:var(--dim); margin-top:-3px; }
+  #tlabel{ flex:none; font-size:19px; font-weight:700; min-width:3.4em; text-align:right; }
+  @media (max-width:560px){
+    .topbar{ gap:6px; }
+    .back-pill{ min-height:32px; padding:0 10px; font-size:11.5px; gap:4px; }
+    .datebar .bar{ padding:2px; gap:1px; }
+    .datebar button{ min-height:30px; min-width:28px; padding:2px 6px; font-size:14px; }
+    #dLabel{ font-size:13px; letter-spacing:.03em; padding:2px 5px; }
+    .hrlogo{ height:26px; border-radius:5px; }
+    .tl, .tr{ top:calc(48px + env(safe-area-inset-top)); }
+    #loadpill, #toast{ top:calc(48px + env(safe-area-inset-top)); }
+    .brand-box{ padding:4px 9px 5px; }
+    .t-kana{ font-size:9.5px; letter-spacing:.45em; }
+    .t-name{ font-size:18px; letter-spacing:.12em; }
+    .seg button{ min-height:32px; padding:3px 13px; font-size:13.5px; }
+    .seg-sub button{ min-height:28px; padding:2px 9px; font-size:12px; }
+    .seg-sub .seg-tag{ font-size:9.5px; padding-right:5px; }
+    .ro-dir{ font-size:22px; } .ro-big{ font-size:19px; } .ro-unit{ font-size:11.5px; }
+    #legend{ padding:7px 9px; font-size:11px; }
+    .strip-head, .strip-head .vals{ font-size:11.5px; }
+    .strip-head .vals{ gap:7px; }
+    .bl,.br{ bottom:206px; }
+  }
+  @media (max-width:375px){
+    .topbar{ gap:4px; left:8px; right:8px; }
+    .back-pill{ padding:0 8px; font-size:11px; letter-spacing:.02em; }
+    .datebar button{ min-width:25px; padding:2px 4px; }
+    #dLabel{ font-size:12px; letter-spacing:.01em; padding:2px 4px; }
+    .hrlogo{ height:23px; }
+    .tl{ left:8px; }
+    .tr{ right:8px; }
+  }
+  /* ---- §39 モバイルの上部整理：地点パネルは既定で畳み、向きと大きさ（流速／波高）
+     および地点ラベルだけ見せる。タップで詳細開閉（PC幅では常時展開） ---- */
+  @media (max-width:700px){
+    #readout{ position:relative; cursor:pointer; min-width:0; padding:8px 34px 8px 10px; }
+    #readout::after{
+      content:"▾"; position:absolute; top:7px; right:7px;
+      width:22px; height:22px; border-radius:999px;
+      display:flex; align-items:center; justify-content:center;
+      background:rgba(130,200,220,.12); border:1px solid rgba(130,200,220,.30);
+      font-size:12px; line-height:1; color:var(--ink);
+    }
+    #readout.ro-open::after{
+      content:"▴";
+      border-color:rgba(63,224,197,.45);
+      color:var(--acc);
+    }
+    #readout:not(.ro-open) #compass,
+    #readout:not(.ro-open) .ro-line,
+    #readout:not(.ro-open) .ro-tag{ display:none; }
+  }
+  /* ---- tap probe panel & marker ---- */
+  #probeMarker{
+    position:fixed; left:0; top:0; z-index:8;
+    width:52px; height:52px; margin:-26px 0 0 -26px;
+    border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    cursor:grab;
+    touch-action:none;
+    user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
+    will-change:transform;
+  }
+  #probeMarker[hidden]{ display:none; }
+  #probeMarker .pm-dot{
+    width:11px; height:11px; border-radius:50%;
+    border:1.8px solid #39e07a;
+    background:radial-gradient(circle, #eaf6fa 0 36%, transparent 40%);
+    pointer-events:none;
+    transition:transform .12s ease, box-shadow .12s ease;
+  }
+  #probeMarker.dragging{ cursor:grabbing; }
+  #probeMarker.dragging .pm-dot{
+    transform:scale(1.22);
+    box-shadow:0 0 0 8px rgba(57,224,122,.20);
+  }
+  body.is-probing,
+  body.is-probing #map{
+    touch-action:none;
+    user-select:none;
+    -webkit-user-select:none;
+    -webkit-touch-callout:none;
+  }
+  body.is-probing #tapProbe{ pointer-events:none; }
+  #map{ -webkit-touch-callout:none; }
+  #tapProbe{
+    position:fixed; left:0; top:0; z-index:9; pointer-events:auto;
+    padding:6px 9px; border-radius:10px;
+    font-size:11.5px; line-height:1.45; color:var(--ink);
+    white-space:nowrap;
+    will-change:transform;
+  }
+  #tapProbe .tp-row{ display:flex; align-items:baseline; justify-content:space-between; gap:10px; }
+  #tapProbe .tp-k{ color:var(--dim); font-size:10.5px; }
+  #tapProbe .tp-v{ font-weight:700; text-align:right; }
+  #tapProbe .tp-nodata{ color:var(--dim); font-weight:600; font-size:11.5px; }
+  #tapProbe .tp-act{
+    display:flex; align-items:center; gap:5px;
+    margin-top:6px; padding-top:5px;
+    border-top:1px solid rgba(130,200,220,.18);
+  }
+  #tapProbe .tp-btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:3px;
+    min-height:26px; padding:2px 9px; border-radius:7px;
+    font-size:11px; font-weight:700; letter-spacing:.02em;
+    color:var(--warm); background:rgba(255,179,92,.12);
+    border:1px solid rgba(255,179,92,.42);
+    transition:background .15s, border-color .15s, opacity .15s;
+    white-space:nowrap;
+  }
+  #tapProbe .tp-btn:hover:not(:disabled),
+  #tapProbe .tp-btn:focus-visible:not(:disabled){
+    background:rgba(255,179,92,.22); border-color:var(--warm); outline:none;
+  }
+  #tapProbe .tp-btn:disabled{
+    opacity:.38; cursor:not-allowed; color:var(--dim);
+    background:rgba(130,200,220,.06); border-color:rgba(130,200,220,.18);
+  }
+  #tapProbe .tp-btn.is-clear{
+    color:var(--dim); background:rgba(130,200,220,.08);
+    border-color:rgba(130,200,220,.26); font-weight:600;
+  }
+  #tapProbe .tp-btn.is-clear:hover,
+  #tapProbe .tp-btn.is-clear:focus-visible{
+    color:#ffd0cf; background:rgba(239,83,80,.16); border-color:rgba(239,83,80,.48); outline:none;
+  }
+  #toast{
+    position:fixed; top:calc(54px + env(safe-area-inset-top)); left:50%; z-index:35;
+    transform:translate(-50%, -6px);
+    max-width:calc(100% - 24px);
+    padding:6px 13px; border-radius:999px;
+    background:rgba(5,30,46,.92); border:1px solid rgba(63,224,197,.42);
+    color:var(--ink); font-size:12px; font-weight:600; letter-spacing:.02em;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+    box-shadow:0 4px 16px rgba(0,0,0,.35);
+    backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
+    pointer-events:none; opacity:0;
+    transition:opacity .18s ease, transform .18s ease;
+  }
+  #toast.show{ opacity:1; transform:translate(-50%, 0); }
+</style>
+</head>
+<body>
+<canvas id="map"></canvas>
+<div id="loadbar"><div id="loadfill"></div></div>
+<div id="loadpill" class="ui" hidden><span id="loadtxt">読込中</span></div>
+
+<header class="ui topbar" aria-label="上部ナビゲーション">
+  <a class="back-pill" href="../" aria-label="TIDEREADへ戻る"><span class="arr" aria-hidden="true">←</span><span>TIDEREAD</span></a>
+  <div class="datebar">
+    <div class="bar">
+      <button id="dPrev" aria-label="前日">‹</button>
+      <button id="dLabel" class="num">----/--/--</button>
+      <button id="dNext" aria-label="翌日">›</button>
+    </div>
+    <div id="stepper" hidden>
+      <div class="row"><span class="lab">年</span><button data-k="y" data-d="-1">▼</button><span class="val num" id="stY">----</span><button data-k="y" data-d="1">▲</button></div>
+      <div class="row"><span class="lab">月</span><button data-k="m" data-d="-1">▼</button><span class="val num" id="stM">--</span><button data-k="m" data-d="1">▲</button></div>
+      <div class="row"><span class="lab">日</span><button data-k="d" data-d="-1">▼</button><span class="val num" id="stD">--</span><button data-k="d" data-d="1">▲</button></div>
+      <div class="acts"><button id="stOk">✓ 決定</button><button id="stCancel">✕ 閉じる</button></div>
+    </div>
+  </div>
+  <img class="hrlogo" src="data:image/jpeg;base64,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" alt="H&R">
+</header>
+
+<div class="ui tl">
+  <div class="brand-box"><div class="t-kana">漂 読</div><div class="t-name">DRIFTREAD</div></div>
+  <div class="seg" role="group" aria-label="画面切替">
+    <button id="viewCur" class="on">海流</button><button id="viewWave">波</button>
+  </div>
+  <div class="seg seg-sub" id="layerSeg" role="group" aria-label="重ね表示の切替">
+    <span class="seg-tag" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.2L14 5.5L8 8.8L2 5.5Z"/><path d="M2 8.8L8 12.1L14 8.8"/><path d="M2 11.7L8 15L14 11.7"/></svg>重ね</span><button data-layer="primary" class="on">海流</button><button data-layer="both">両方</button><button data-layer="wind">風</button>
+  </div>
+  <button id="homeToggle" class="chip is-unset" aria-pressed="false">◎ ホーム未設定</button>
+</div>
+
+<div class="ui tr">
+  <div id="readout" class="panel" role="button" tabindex="0" aria-expanded="false" aria-label="地点パネルの詳細を開閉">
+    <svg id="compass" width="52" height="52" viewBox="0 0 52 52" aria-hidden="true">
+      <circle cx="26" cy="26" r="23" fill="none" stroke="rgba(130,200,220,.35)" stroke-width="1.5"/>
+      <g id="needle">
+        <polygon points="26,7 30,30 26,26 22,30" fill="#3fe0c5"/>
+      </g>
+      <circle cx="26" cy="26" r="2.4" fill="#eaf6fa"/>
+    </svg>
+    <div class="ro-main" id="roMain"></div>
+  </div>
+</div>
+
+<div class="ui bl"><div id="legend" class="panel"></div></div>
+<div class="ui br"><div id="scalebar"></div></div>
+<div id="probeMarker" hidden aria-hidden="true"><span class="pm-dot"></span></div>
+<div id="tapProbe" class="panel" hidden role="status" aria-live="polite"><div id="tapProbeBody"></div><div id="tapProbeAct" class="tp-act"></div></div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<div class="ui panel strip">
+  <div class="strip-head"><span id="stripTitle" class="st-title">24時間推移</span><span class="vals" id="stripVals"><span class="st-item"><i class="st-dot" style="background:#35e0a0" aria-hidden="true"></i>流速 <b class="num">—</b></span><span class="st-item"><i class="st-dot" style="background:#7cc7e8" aria-hidden="true"></i>波高 <b class="num">—</b></span></span></div>
+  <canvas id="stripCv"></canvas>
+  <div class="strip-axis num"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>
+</div>
+
+<div class="ui panel playbar">
+  <button id="playBtn" disabled aria-label="再生・停止">▶</button>
+  <div class="slider-wrap">
+    <input type="range" id="tslider" min="0" max="24" step="0.01" value="0" disabled aria-label="時刻">
+    <div class="slider-ticks num"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>
+  </div>
+  <div id="tlabel" class="num">--:--</div>
+</div>
+
+<button id="retry" hidden>再取得</button>
+
+<script>
+"use strict";
+/* ================= 定数（標準ビュー範囲） ================= */
+const VIEWS = {
+  cur:  { clon: Number("140." + "1"),  clat: Number("40.9" + "5"), lonSpan: 1.4,  latSpan: 1.7 },
+  wave: { clon: Number("140.3" + "0"), clat: Number("41.0" + "0"), lonSpan: 0.78, latSpan: 0.86 },
+};
+/* 水深スナップショット: NOAA ETOPO1（2026-12-09取得）を原典と同じ量子化で符号化。
+   範囲 lat 40.2–41.7 / lon 139.5–140.7、1分間隔 91×73 ノード（行=緯度昇順）。
+   標高(m) = parseInt(2文字, 36) * 5 - 2500
+   2026-12-23 修正: 十三湖南東の低地にあった ETOPO1 由来の異常ノード21点（-20〜-230m）を
+   周辺の陸地グリッド値へ IDW ブレンドで置換し、湖内ノード8点を -5m に統一した（B修正）。ただし河口付け根の2ノード
+   （(41.0500,140.3333) と (41.0333,140.3333)）は後に元の値 (+5 / 0) へ巻き戻した（案2）。
+   両ノードとも湖ポリゴン内にあるため、輪郭と判定はポリゴンが担保する。
+   湖の輪郭そのものは下記 LAKE_RING ポリゴンが単一の正（A修正）。 */
+const DEPTH_ENC = "7c7g7n808i929maic7d8dddddddedfdgdgdhdhdidjdjdkdldmdndodqdsdudwdzdydwdxdxdye6ecegegedece5e2efe6e2e7ece6e6e8e4e4efelevf5fhf5etehegebebehesevexf0f0ev70797i7w8h98a3ajbyd3dddcdddedfdfdgdhdhdididjdkdldmdmdodqdsdudvdydydze0e0dxdxdydze1e3e0e6e7e4egede8e4e1e0e1e3e8eeejeufjfeesefeae9ebeaeeegeiegegeneu6x7c7i7p888x9pa9bwd1dbdcdddededfdgdgdhdididjdkdkdldmdndpdrdtdvdxdze1e3e2e2e2e1e0e1e5e9e8ece4eweyeiebede4e2e2e4eaeievfdezece8e8e7e8ebeoeyfkfjf3enej6o717i7n7z8vanb1bycwd6dadcdddddedfdfdgdhdidjdjdkdldmdndpdrdtdudxdye3e4e4e4e6eae6e7eheaehege4eceweoehekehe5e3e4eceheleoeoe6e6e6e6e7ejexf6frfyfgfjf26n707l868j94a5aybwcud6d9dcdcdddddedfdfdgdididjdkdkdldndodqdtdudvdye0e2e3e6ebefebe9ejejekeleae8eeeneoepehefegeaeae7e9ebe4e4e4e6e8eaehf1fffrfzfyfafa6r747n878p9fagbbcad1d6dbdbdbdcdddddedfdgdhdidjdjdkdldmdodqdsdudvdze1e3e6ecejemegeeemeoeoehe9ecepemesetejenehemeheaeae7e8eceae8e7e9ebejf3fbfkf8exf77b7n82898u9qaxbtcld4d8dcdcdcdddddedfdfdgdhdididjdkdldmdodqdsdudvdze5ebeaehf3f3esemepeyetedeiehegf1fjfbetejeiemedejehebebejepekeaeaegejf5f7f1f1f7f3797v8i92939ha6b9cod6dadcdcdddddddedfdfdgdhdhdidjdkdldmdndpdsdudve0eaedenepewfkfmfaf4exejemexeqemf3fdfqf0eqepekf2feemenehemeyevebebefeqfbfjfafnf9fc787y8j949zadaibickd8dddddddddededfdfdgdgdhdhdididjdldmdndqdrdtdve0esf1eqf5f0f7fug4fqfjf7f7fgeyfaetf3fyfgf4euexfegffherf4fdfbesefeeeheufhg7g0fmflfg6u7j858u9uadaxbqcwdcdhdgdfdfdedfdgdgdhdhdidididjdjdkdmdodqdsdudve5etflfff8fqfgfzgogkg5gafuf1fgfmffewfbg6fjerf0f0f7fcepf5fofff3emeqelerflg0fzfvfxfm606t8594a1ajb0c1d1dedjdfdcdbdbdcdddgdgdgdgdhdididjdldmdpdrdtdudxf1f3g2ghfkg3gshfhrhhhdgcfifbg8gogffzfnghfkf4f9fbfifnezffg8g8fsf4eveyeyfogefwg9fyfs5y72839da7auasbicnd7dgddd9d7d7d7dbdddgdgdgdhdhdidjdldndqdsdve9ebf4fgfwh9gjgagzhhhrgpgbfvggfygehjh5fugdg4fzg4frfyfufif6fjfnflgcg4fffdf0fsg4g2gcg5g2637i8o97a09za9avc0cudadbd4d0d1d4d7dadddfdgdgdhdidjdmdpdrduegftfbesg4ghgfhjheh2hyhqgvfxg8gqi2hngrfwgjhfg4gzhcgsgugtfvfyfxg1ftfygqh0gifdfmgbgegbgbg95x6u7s8u8z9j9xa6arced6d4d2cqcxd0d4d7dbdddfdfdgdhdjdndqdvf5fig5gwg1f7fyh6i7hngwgvgnglhdh0hjivhlheh4g8h9gchai8i4iphyhgg8gqfug0g5h2gpg4fqfffug2g9gigh5u6i777u8q9d9l9zb0c6d3d3cycncickcsd1dadcdddedgdhdjdndsfag1g5gdgog3g1frgni5iohyi6hki0ikhuimiqi8hzhyh3hrgqhkirixj6hmh4gxhchhgdgbg8grh4glfif7fgfqg2gj6v6z777m89969ha1anbtcvczcvcbbvbycbctd7dbdcdedfdhdkdodsetfdgpghgwh4gjg9h4i6ibhji8hhibhzhri2inifithvhpihichlhjhni6hrhgh9hagvh0fnfnfyfzggfzf3f9fjfxg2848182808q9h9s9zakbscyczcrbvb4b7bpcmd5d9dbdddfdhdkdodre6fgfxg5hihuhrhgi2hwi4h8hyh0h4h0h4h1heiihyhahni6iii6i4hri1iahbgzgcg1g6fgf8ftfcfkfnf1fdfnftg88w969a8x979xadamb6cdcycibzauaeaqbdcfd1d7dadddfdhdldodre1f7gphhhkhxh7hohgi4gyhphfhwgfggg9gwhlhah4iiioirhmhki1hghrhlhribh9gifvf4f2fdg7g0eyexf9fzgth59savaia29xa4akbgc1cicic0ay9xa1ambecccvd7dbdedfdidkdodsdzeygfhnjdirhmhfhmgmgxhpgvhkh2fqg3goh3g2h9hghuhoh1gugigagtg9gzhig7fkf5euf2fbgbfrepexfdfzgthvc7c7bqatao9zahbsc4c2bha89k999rb0b5bgcjd6dadddgdidldpdte1evgchpj4iuj0h7hqgghch9gpggfqfifefzfygnh2grgugvgjghfpftfyfug8gfg7fsfbf5ekegeqejerf1fhg7glgecbc0b7aj9w9tambyc1boaq8z8s8w9q9wa1axc7d5dadddgdjdmdqdte4evg1i0i9h4jbhyhagpgagth8h0ftg8fsfgf8fcfsfzfofsfrf7fpfug2fmf4f6fcf8faf9eberf3exf8fnfvgcg3fmb5aoa69n979iafbabfaq948d8d908q989qaschd6d9dddgdkdpdrdveeeyfqhui3gahri4gohmg5gih1h5gegxgwghg5fkezfnfgfhf5evf6f6f5eseqemeoejeeeae7edewesexflgcfxfffna2a68y8e869aacamag9g8a7u8f8q8fb6btc2cwd6d9dcdidpdrdtdwejexf9gagpfxhfgwgmi0g7fyh0h8gvglgbfzftfqf4f8fceyeseielepelegefeeebe8e5e4e4e5ebeieqfhfxftf9fy8s817d757u939y9s958f7g7p8d7g7d8a9lbicrd7dadidsdtdvdwe5eeekerf7g7hli8gzfxhmg1g9hkgvgrgbgkgaftflfaeqemeoeoeqeeeaebecebe8e7e5e3e2e3e4e6eaelf4fnfsfgfo796k6b6l7n8s9k9f7y727g887k6t71889cbacid3dfdoe6ereoelenemf2fffpgyi2hvfwgwhdfrgmhhgqghg7fzg6g1fvfjf8f1etejemerede5e4e5e5e4e2e2e1e2e3e5e7emf5f7ezf8fw69655o6k7b8j988j786u847b6g6f6t8u8xapbrd2dcdndveketeoeuf3f3fefigmhqgpfpgyhjflgjhqgmg8fwfufog9g5g1ftfmf6eueqeie9e4e3e2e2e1e1e1e1e2e3e4e6edemelf5f0ff6d51585o6b848n7z6l6t7t7l6i676d758wahbqcsdadfdjdrebefeieqexf3ffgsh7g4foh3hug9fwgggvfxfufjg5gagoh9heh0g2fdesefece4e3e1e1e0e0e0e1e1e2e3e5e9ehevflfsfq5o4p4m4r5v7w8674636m7u7c6a5z637a8z8v9rb3cjdgdgdgdpdrdye9enf4f6f7f8fgglh9i1hdgmf7g9ghg0fhg8grhuizkpj8h8fsevefe7e3e2e1e0e0e0e0e0e1e1e3e6e7eheyfefzgl4x4a4b4z67837w6e5m647h7v615l5r7d757m91a0b7ckdcdfdgdndsdzedevejf3g4h4hhgbgwg6fpf0gog6g1fcfrgjhkixk9jfhdfwf2ekeae4e1e0dze0e0e0e0e0e0e1e3e4ehexf9fqga4c474a4u677w775b55627l7l5q5a5d5x6g75809aabbqcudcdedidqdtdwebevf5g9h6hagxfjfhfiepfaf8fbf8fag9guh8hjh6ggffesekeae1e0dzdze0e0dzdze0e0e0e1e4ehetf2fafi4846474q667b6b4c4b5h5r534r4u515j646u7h8la7bdcjd6dcdedkdrdte6elfagihbgdgdf6eufcf0eceuesf7eqfgfmfufvfofeeweieae5dzdzdzdzdzdzdzdze0e0e0e1e4enerezf7fh4946474k5t6o5s3t3n3x4a4h494l4q4w5n6i7e869ebdcvd7d9dbdedldqdvedetfqgfg6f2exehf0ezeheaerf7ehf0f2f2f1eyesekebe5e2dzdzdzdzdzdzdzdze1e4e3e2e6emeqevexf94j46474b5n654c3h3j3o3p3y3t3v474g506772889caabycsd4d9dbdfdmdtdzebesf9fpf4efe8egejeqe6elete8epexerenenekeee8e2dzdydydzdydzdzdze1e4e8e6e4eceleqevezf44q474847585b3r3h3i3l3k3l3m3p41494t5r879j9zalbkcecyd7dadbdidodudve6ekexeadudtdue0e4e8eiehe4ejemehefece8e8e3dzdydydydydydydydze4e9efe9eeehehenepeper4n4g4l494o4f3m3i3i3h3h3h3i3m3r494v678k9xafakaqbsckd4d9dadddjdpdqdududtdrdqdpdqdtdve7ebe3e2ece8e4e5e5e4e4e3dzdydydydydydydydze7egeqekemefedekejegej5g4l4f3u414b3o3i3g3f3f3f3h3k3r4o5060809h9i9nakbbbtc9cwd8dcdgdldkdmdndmdkdjdkdldodrdtdvdudwe1e0e1e0dydzdydxdxdydydydydydydye1ebeof1eweoehebehede9ef5r4h403q3s433i3h3g3e3e3e3g3i3p424h5p7e8p8o9o9sahb4blcod5dadddgdhdhdfdedddedgdidkdodqdqdsdudwe1e0dxdxdxdxdxdxdxdydydydydye1e6eheufhfhewegeaedeae5e6654i3q3k3t3m3d3d3e3d3d3d3f3i3o434z6f6j6v88979la3awbxcsd3d7dadcdddbdbdbdbdcdedfdhdldndpdqdsdudwdzdydwdwdxdxdxdxdxdxdydye0e4ebemezfpfqewenece6e5e2dz654r3q3f3n3b3a3b3b3c3c3b3d3g3m3v454n5c667m8r969xajb9c5crd1d6d7d8d8d9d9dadbdcdedfdhdmdodpdqdsdvdzdzdxdwdwdxdxdxdxdxdxdye0e6eeeqf2ftg1f5ereheae3dzdx65533v3d3c3a3a3a3b3b3b3b3c3f3l3v4a4s585l6f7z8u9iagb6brclcwd1d3d4d6d7d8d9dadbdcdddgdkdmdodpdrdudydze0dxdwdwdwdxdxdxdxdye3ebeieoeyfffpeyeqehe7e2dydu604r3n3e3c3b3b3b3b3b3b3b3b3d3h3p454m525k6k7o8v9rahazbtcdcnctcwcyd2d5d7d9d9dadbdddedidldodqdqdtdvdye1dzdxdwdwdxdxdxdxdze4edegelereyf8ewejede8dydvdt5j4a343g3e3b3a3b3b3a3a3b3b3c3e3j3o4g5r6l8d929f9uacb0bmbxc5cecicnctd1d5d8d9d9dadcdddgdkdndpdqdsdvdze0dzdydwdwdxdxdxdxdze4edefemelerf2emegece6dxdvdr492z2h3h383a3b3b3b3a3a3a3b3c3d3e3l465x7h8p979c9pa6asb4bdbnbsbyc5chcud5d7d8d8d9dbdcdfdidmdodpdrdudwe1e0dydwdwdwdwdxdydze1eaehenepeueuedefe9e3dxdudq3n2r2h2u393n3b3b3b3a3b3b3b3b3c3d3h3u5m738e90999ha0ajaxb5b9bbbfboc2cod2d6d7d7d8d9dcdedhdldndpdqdtdve1e1dwdwdwdwdwdwdye2e6eceheoetezf0ejece8dydwdsdq3a2q202d3d403c3a393a3a39393a3a3a3b3m546c7q8o969e9ra7anaxb1b4b9bgbrcccvd3d7d7d8d9dbdddgdldndpdqdsdve1e1dydxdwdwdwdwdze4ebeketewfdfff1eiege2dxdudsdq3o2y1v1t2v3w453c3a3a3a3a3a3a3a3a3c3i485y758j9a9e9ma6akataxb2babibrc5cod0d5d6d8d9dbdddgdkdndodpdsdve1e2e0dxdxdwdwdxe1e5egexf2fng4fyeteneee0dxdudrdp3j2f1t1s2b3w4c3m3a3a3a3a3a3a3a3a3b3h3q5j6s83979d9h9zadamasaxb6bhbuc5cocxd4d6d7d9dadddfdjdmdodpdrdudze3e1dydxdxdwdye2e9emf7fjg6gofqeweoeee0dxdudrdo2f1w1t1u2d32423t3c3b3a3b3c3c3c3c3c3e3l506o7w949h9j9vaaakaraxb6bfbtcacocxd3d5d7d8dadddfdjdmdodpdrdudve2e1dydydydye0e6ehesf9g6gag5fgeqekede1dwdudqdm1s1r1t1u2c2z3v433b3b3b3a3c3e3h3g3f3b3i49617g8g9h9n9ua7ahapawb5bebscgctcyd2d5d6d8dadcdedidldndpdrdtdve0dvdxdxdydxe3e8ejeyfegdg4fuewehece8e1dwdtdpdl1t1r1r2136413x3z3f3b3a3b3c3e3j3k3h3e3d3q4w6d7z929n9ya7ahatb2b9bdblc4cocyd2d5d7d8dadcdedhdldndpdrdtdvdxdvdwdwdxe0e2e8eherf5fufjeyeneee7e4e1dvdtdndl1u1s1s2f3r4548413s3i3d3c3d3h3k3m3m3m3n3m445a6z8h9f9zadanayb8bgbkbqc9crcxd2d4d7d8dbdcdedhdkdmdpdrdtdvdwdvdvdvdve0e5eaeieyfkfmexegedeaebe7e4dvdsdndk1u1r1r2e2z3r464g4o4i413n3l3n3o3o3o3p3q3o3x4y707w90a9akaqb3bcbibrcacscycyd2d5d6d8dbdcdedhdkdndpdrdtdvdxdtdzdwe4e5e7e9ebemewevekede7e1e0e1e1dudqdmdk1w1q1o242k303y4u50574l3w3s3p3p3o3o3n3o3o3p506n829jaiaqaxb8bhbscecyd1d3d2d1d5d7d9dbdddfdgdkdndpdsdtdvdze3e6e7edehejeneeefeiegebe6e4e5e7ebe6drdmdldk1y1n1n1x2b2k3a495j5v5e4p3y3t3o3o3n3n3n3q485j7a8uafaraxb3bgbwcjczd5d7d7d6czd5d8d9dbdddfdgdkdndqdsdudve1eceeejewfbf1eweremeoeeeeedeeefekekdwdodldkdk231s1l1v2b2k31435565675j4l3z3r3r3r3q3p3q485p7x9wasb1b2b9btcrd2d5d9dddddad1d4d8dadcdddfdhdkdodrdsdve3eaebewfkfqg5f9f3f4f8euekemeoeqeteyevdudpdldkdj241q1l1u2a2p303l4o686h615146423w3t3r3p3r4a60899ub2b8b8bjchd3d4d7dcdgdgddd5d2d9dbdcdddfdhdkdrdtdve3e8ebetfeg8glgcfufpfrf8ezeoenezf9fpf7eodvdpdmdkdj1y1p1p272r2u2y38455k6i6h5p574f3x3s3q3s434t647sa2bhblbebscwd7d6dbdgdfdddcd9d1dadbdddddedhdldte0e2dve8edf1fqg9ghfxg0flfdf2euebemfeg6gdfzexdvdrdodmdk1i1a1x2k2u3238383v5h65706s5w513z3t3s3y4k5664779cbcbvbnbwczd8dadfdhdedbdad8d6cxdadcdddedgdidndrdsdsdueff0frfcgkf5fqfffbeuete7eofjgjgtg8f1e3dsdodndl15182g2u3g3l3e3a4a66707f786j5n4w4a474l515f657q9qb1cacbcld5d9dbdddedcd7d0cyd1cxd1dadddedfdgdjdldpdrdte8f6g3fseyeoeueoeie9e3e5erfug8gjfpfge8dudndldj0y1k2d393z3u3k3e4m6l7m7u7i6w62594s4o4w595o6o8ha4bfcscyd5d7d9dad9d9d7cycucscucvczd4dadddededhdmdndpdqdxf2ftfef9exe9e0dvdudye7eqfpg0gbfqf0dydrdldkdi121o2f343u3y3v3t5d6u7u897x7d6m5u564y575p6c788iaibwczd5d7d7d7d8d7d7czcscpcocqctcyd3d6d8dadedhdkdndldpe5fffqfgevegdvdtdrdrdtdwehewfafnfcdwdrdldkdidh1c242o2o2w3m3q495n73868c887t76695n5f5o6a6v7j91amc2d0d5d8d8d7d7d6d6ctcqcncncpctcyd2d6d8d8dbdedjdjdkdoe2frg3faeedudqdndmdmdodse0ehekdxdtdmdidgdgdfdg232o2m2p2t3p3u4c5w7o8m8r8h807c6r676a6j707p8c9cakbod3d7d8d8d6d6d7d1cscncncocpcrcuczd4d6d7d9dcdedfdidndyeyfaegdsdpdldjdjdidjdjdmdpdpdldidfdededddedf2w302p2s30494f547c8m9d9k90877g72707c7f7y8s9ta0aqbpd3d7d8d7d6d6d5cwcocncncpcocpcrczd3d5d5d7d7d9dadddjdreddtdqdmdjdididfdededededddcd9d8dbdcddddddde3b362k2q2v3p575v788t9yaja5958d7o7h828a8l96aeb2bcbzd3d6d7d6d5d4czcscococpcocjcjcsd1d3d3cycvczd3d6dadgdodpdldjdidhdfdcd6d4d6d6d8d3d1d1d3d9dcdcdcdad93i2u2n2n2s3m5n6m758wagbhbsbeaj8x878t979c9fa1awbucod5d6d5d5d2cyctcrcocpcockcac3cbcyd3cxcqcscsctd1d6dddidhdfdedad9d6d3d2d2d1d0cycxcwcxcyd0d7d9d3d1d33t2u2v2v3a4x6t7n8095albibtbib29y9laba7a4a3agb1c0ctd6d6d5d6d0cscrcrcscrcmcgc5btbkcpd5cxctcscscscxd7dbdfddd2cxd4d7d8dad9d5d2czcxcwcwcwcwcxcycwcvcxcy4s3w3u4d5t7g9cabaeaiaqbmbubdaiabb4bfb3b3b4bgcccqcyd6d6d5d6ctcrcpcqcrcrcncjcabzboced0d0cscrcrcqcyd9d9dad8csctcvd0d5d9dad8d6d3czcwcvcvcvcvcvcwcwcxcy5e5254637k9xblbybqbcbebqbiasagazbtctcycicbccd3d3d4d5d6d6d3cscrcococpcpcucucochcfcrd7d6d5d0cvcrd0d8d8d8cwcrcpcscscyd4d7d7d5d2cycwcvcvcvcvcwcwcwcwcx5n5c5g7g9wbtcac9bzbubmbaa99wasbscvd7d5decxcwd6d6d6d6d6d7d5d1cvctcscqctcud6d7d7d7dadbdcdbdbd8d6d0d5d6d3ctcqcocpcscucxd1d2d1cycwcucucucucvcvcvcvcvcw5z5l5m76abc6cfcic8bybda19296a6b7bicjcictcmcpd6d7d7d7d7d7d8d7d7d7d6d8d8d8d8d9dadbdedhdhdgdcdbdbdad6d6cyctcscrcqcrcscscvcvcvcuctctcsctctcvcuctcucucv5w5o5o6l92bccaccc2brab8v828g989g9uadb9axaqbocwd6d6d7d8d8d8d8d8d7d8d8d8d9dbdddedgdjdndldidgdedbdad9d7d2cscscscscrcqcococpcqcrcscscscsctctctcscscucu5s5s5j5q788oa4aybpb69q8m7u7t858b8l8t9j9a9sawchcvd4d6d7d8d8d8d9d9d9dadedgdididkdmdqdudsdpdldhdfdddddddcd5cuctcrcpcocococococpcrcsctcscscscscsctctcu5v5x5f5i5u6n85a1bjad8u807c787e7l7u818d8b8pa8aiarbtd5d7d8d8d9dadcdcdjdodsdrdqdsdtdwemf4dzdpdldjdgdfdfdedcd1ctcrcocococpcpcqcscscsctctcsctcscscsctcu5g5s5q5k5v758ta7a58v867c777777777c7j7q7s848i8v9wbmcvd7d7d8dadbdhdmdrduehe9e3e1e6epezf1eddudpdldjdidhdgdgddd4ctcqcscpcocqcsctctcscscscscscscscsctcu4y515a5v6z858z8y7y7i7b78747373757779787a7q8l8waybpcod5d7d8dadddjdte2eof3f7erefejf0f8f8ege6dtdpdldjdidhdgdfd9czcucscscrcpcrcsctctcscrcrcqcrcrcscsct4d4k5h757u7z7t7e747271706z6y6z6z707172737u8o8t9lb3cbd5d7d9dadgdqe3eofwg3fof9elewg4gcfceiefe0dsdpdmdkdjdidfdad4d0cycxcwcvcuctcscrcrcqcqcqcqcrcrcsct4g4r6g7n7g787677746z6w6v6u6t6t6t6t6t6t6r74858s9jaucgd5d7d9dbdjdte9ezg3gbgaffemewfogdf5esefe2dvdudsdmdldkdgdddad3d2d0d0d0czcxctcrcqcqcqcqcqcqcqcqcr4p5c6r7c7678777675706v6t6r6r6q6p6o6n6n6p6z7w8r9jb2cud6d7d9dcdpdzejfefsg7gcfyfif5ghgdf0emece5ekexf5e0dtdpdldhdddbd5d4d3d4d4d2d0cvcqcqcqcpcpcpcqcqcq55616n787977777674726x6t6r6p6o6o6m6l6m6r6x7d829jbmctd6d8dcdkdseffbfbfhg5g5glg1fyh8g7f5euegeff9ftgvg7ffeze1dsdrdgdcdbdadcdbd8d4d0cxcscrcqcpcpcpcqcq59676n707576767776766y6t6q6o6n6m6l6l6n6s6y727g8hbicod6d8dfdqdwehfkg5fxg8glgsg9gih2gzg0fheteof2flg9gxgrgsgxg2fme1dodfdfdfdfdfdad6d6d9d6ctcncocpcpcp4q5m6k76777776787b77706t6p6n6m6l6l6l6n6r6v70768oadcfd1d9dhdse8eqexewfwg2ghgygigphrh8g5fjexesenewfdfofnghh9h9gifhdzdpdjdidjdidhdgdfdgdgd6ctcrcqcoco4v5y6l7c7y7h7i827w72706u6p6m6k6j6i6k6m6o6s6y758d9zbbcrd9dkduejfafvf8figeh4hfgmhkinhffxfwf4eyemefejewexf5frfxf9ecdvdrdodndkdjdjdidididid7czcvcucscp4g576o818e898f8q7w766y6t6p6m6j6h6g6g6h6k6q6v747t969zchd9dldyf4fffmg4gegshnhdh1i8ibh8gjfofqf3eneheeeqejekemekeie1dudsdqdpdmdmdldldkdjdidad4d0cycwcs4r556i7u8f8c8c8f81786v6r6n6l6j6g6d6c6d6h6m6r707a839lb4d8doe0f9fffogrgvgchigpg7hehqhcgugcfsfeeseje8e6e4e3e2dydzdxdudsdrdqdpdndmdmdjdidgdddbd2d0cxct4x5a6c7q898c8k8w7s6y6s6n6k6i6h6f6c696a6c6f6l6t727i8m9rcqdkdufbggguh9fyfzglfxg7h7gqgshbhhgqg5f0eoemehekefece8e2dxdvdsdrdrdpdodndldjdjdgdddbd5d2cycu595v7a8d8b8k9f9d7z796s6k6f6e6e6e6c686667696e6o707e8i9xcydgdpf0gnhdgsfcfjfwgdguhcg9hbhrh9gpfuf5f1f0eoerelegece6dzdudsdsdrdqdpdodmdkdjdidfdcd7d5d1cz5t6m7w8c8f8u9o9c8e7g6s6f696a6b6b6a66646364696g6o768ea3cndedle1ftfmg0fsfigrh4hcg8gcgth4glfsfog0gafbeyeveterege8e1dudtdsdrdrdpdpdndldldjdfdddbd8d6d36e6y878o909b9h96887c6o6c68696a69686562606163666b6u839obmdcdkdufnf8fefbf0fofmftfrg4grghfyfifdgagkfievevepejeee5dzdvdtdsdrdrdqdododmdldjdfdddbd8d8d7747g8b9a9k9h8u8v8f7b6m6b6b6b6b6a6864605w5x5y5x636n869sbydbdjdsfbf9ehetfjg0fafng3gagtglfnfaf4fifhf6eoeieiede6e5e2e2dvdudtdsdsdsdpdndmdjdfdedcdad8d7738i9v9u9u9m958h7v7a6h67686c6d6c6b67605y5z5z5y6069859xbwd6dgdndveffogbg2gofwgoh7h5gygpgdfgeteueweyemelejeleceae9e9e7dzdvdvdvdvdsdpdndldidgdfdedbd7";
+const D_LAT0 = 402 / 10, D_LON0 = 1395 / 10, D_NLAT = 91, D_NLON = 73;
+const DEPTH = new Int16Array(D_NLAT * D_NLON);
+for (let i = 0; i < DEPTH.length; i++) DEPTH[i] = parseInt(DEPTH_ENC.substr(i * 2, 2), 36) * 5 - 2500;
+/* 十三湖ポリゴン: OpenStreetMap の潟湖ポリゴン（Nominatim経由で取得した外周1,204点）を
+   Douglas-Peucker（許容差 0.0005°）で単純化した 81 点。十三湖の水域の「単一の正」であり、
+   描画（paintDepth）・等深線（drawContours）・陸判定（onLand → elevAt）のすべてがこのポリゴンを参照する。
+   規則: ポリゴン内は標高によらず水深 5m 相当（標高 -5m）として扱う。
+   水戸口の接続: ポリゴンの西端（水戸口, lat 41.036 / lon 140.321）では、外側グリッドの標高も
+   海側へ一貫して負（lon 140.320 で -3.8m）であり、境界を跨いでも水域は途切れない（人工の接続形状は足していない）。 */
+const LAKE_RING = [[140.3211,41.0360],[140.3240,41.0362],[140.3248,41.0353],[140.3257,41.0355],[140.3269,41.0387],[140.3285,41.0368],[140.3295,41.0375],[140.3291,41.0372],[140.3300,41.0361],[140.3307,41.0364],[140.3305,41.0357],[140.3310,41.0364],[140.3299,41.0379],[140.3311,41.0364],[140.3306,41.0338],[140.3324,41.0203],[140.3365,41.0109],[140.3418,41.0043],[140.3473,40.9997],[140.3555,40.9962],[140.3577,40.9974],[140.3589,40.9971],[140.3599,40.9985],[140.3586,41.0006],[140.3585,41.0040],[140.3615,41.0097],[140.3579,41.0108],[140.3598,41.0119],[140.3633,41.0123],[140.3641,41.0168],[140.3664,41.0165],[140.3661,41.0172],[140.3668,41.0174],[140.3682,41.0162],[140.3677,41.0155],[140.3697,41.0158],[140.3678,41.0195],[140.3678,41.0213],[140.3705,41.0257],[140.3734,41.0277],[140.3781,41.0293],[140.3886,41.0291],[140.4021,41.0256],[140.4063,41.0236],[140.4079,41.0242],[140.4111,41.0230],[140.4134,41.0235],[140.4147,41.0256],[140.4132,41.0264],[140.4140,41.0271],[140.4114,41.0303],[140.4069,41.0326],[140.4053,41.0373],[140.4028,41.0390],[140.3938,41.0400],[140.3827,41.0389],[140.3791,41.0401],[140.3747,41.0386],[140.3720,41.0394],[140.3711,41.0389],[140.3691,41.0399],[140.3669,41.0387],[140.3625,41.0419],[140.3590,41.0411],[140.3575,41.0391],[140.3488,41.0391],[140.3466,41.0411],[140.3438,41.0422],[140.3440,41.0434],[140.3460,41.0447],[140.3448,41.0456],[140.3435,41.0492],[140.3396,41.0518],[140.3321,41.0502],[140.3310,41.0484],[140.3295,41.0481],[140.3295,41.0459],[140.3267,41.0404],[140.3238,41.0377],[140.3216,41.0375],[140.3211,41.0360]];
+const LAKE_BB = [40.9962,140.3211,41.0518,140.4147];  // latMin, lonMin, latMax, lonMax
+function inLake(lat, lon) {
+  if (lat < LAKE_BB[0] || lat > LAKE_BB[2] || lon < LAKE_BB[1] || lon > LAKE_BB[3]) return false;
+  let inside = false;
+  for (let i = 0, j = LAKE_RING.length - 1; i < LAKE_RING.length; j = i++) {
+    const xi = LAKE_RING[i][0], yi = LAKE_RING[i][1], xj = LAKE_RING[j][0], yj = LAKE_RING[j][1];
+    if ((yi > lat) !== (yj > lat) && lon < (xj - xi) * (lat - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+/* 十三湖西側の陸ポリゴン（2枚: 水路の北岸・南岸）: OpenStreetMap の海岸線（way 997008978）と
+   十三湖ポリゴン西岸、および国土地理院標準地図の水部境界から切り出した。
+   内蔵グリッド（ETOPO1・1分セル）には幅200〜500mの砂州と両岸の陸地が入っておらず、
+   グリッドの海岸線は実海岸より約1.2〜1.7km東にあるため、グリッドだけでは水戸口が数km幅に開いてしまう。
+   湖ポリゴンと同列の「単一の正」として、描画（paintDepth）・等深線（drawContours）・
+   陸判定（onLand → elevAt）のすべてがこのポリゴンを参照する（二重管理はしない）。
+   規則: 陸ポリゴン内は標高 +5m 相当として扱う。湖ポリゴンと重なる場合は湖（水）が優先。
+   突堤（北389m・南337m）は含めない。水戸口の水路（幅約165〜190m）は両ポリゴンの間に水として残る。 */
+const LAND_RINGS = [[[140.3212,41.0376],[140.3217,41.0377],[140.3223,41.0378],[140.3228,41.0378],[140.3238,41.0377],[140.3267,41.0404],[140.3295,41.0459],[140.3295,41.0481],[140.3310,41.0484],[140.3321,41.0502],[140.3396,41.0518],[140.3396,41.0761],[140.3230,41.0761],[140.3239,41.0650],[140.3235,41.0643],[140.3241,41.0614],[140.3237,41.0481],[140.3228,41.0381]],[[140.3218,41.0359],[140.3230,41.0359],[140.3248,41.0353],[140.3257,41.0355],[140.3306,41.0338],[140.3324,41.0203],[140.3218,41.0203]]];
+const LAND_BB = [41.0203,140.3212,41.0761,140.3396];  // latMin, lonMin, latMax, lonMax
+function inLand(lat, lon) {
+  if (lat < LAND_BB[0] || lat > LAND_BB[2] || lon < LAND_BB[1] || lon > LAND_BB[3]) return false;
+  for (const R of LAND_RINGS) {
+    let inside = false;
+    for (let i = 0, j = R.length - 1; i < R.length; j = i++) {
+      const xi = R[i][0], yi = R[i][1], xj = R[j][0], yj = R[j][1];
+      if ((yi > lat) !== (yj > lat) && lon < (xj - xi) * (lat - yi) / (yj - yi) + xi) inside = !inside;
+    }
+    if (inside) return true;
+  }
+  return false;
+}
+function elevAt(lat, lon) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+  if (lat < D_LAT0 || lat > D_LAT0 + 1.5 || lon < D_LON0 || lon > D_LON0 + 1.2) return null;
+  const fr = (lat - D_LAT0) * 60, fc = (lon - D_LON0) * 60;
+  const r0 = Math.max(0, Math.min(D_NLAT - 2, Math.floor(fr)));
+  const c0 = Math.max(0, Math.min(D_NLON - 2, Math.floor(fc)));
+  const tr = Math.max(0, Math.min(1, fr - r0));
+  const tc = Math.max(0, Math.min(1, fc - c0));
+  const row0 = r0 * D_NLON, row1 = (r0 + 1) * D_NLON;
+  const e0 = DEPTH[row0 + c0] * (1 - tc) + DEPTH[row0 + c0 + 1] * tc;
+  const e1 = DEPTH[row1 + c0] * (1 - tc) + DEPTH[row1 + c0 + 1] * tc;
+  const e = e0 * (1 - tr) + e1 * tr;
+  if (inLake(lat, lon)) return -5;   // 十三湖ポリゴン内は水深5m相当で上書き（描画・判定共通の規則）
+  return inLand(lat, lon) ? 5 : e;   // 陸ポリゴン内は標高5m相当で上書き（湖が優先）
+}
+/* 陸判定（ETOPO1 の標高 >= 0 を陸とする。水深スナップショットの範囲外は判定不能＝陸とみなさない） */
+function onLand(lat, lon) { const e = elevAt(lat, lon); return e !== null && e >= 0; }
+/* 格子（0.3°）: 海流は標高400m以上の深内陸点を除いた26地点、風は全30地点 */
+const GLATS = [], GLONS = [];
+for (let i = 0; i < 6; i++) GLATS.push(Math.round((D_LAT0 + i * 0.3) * 10) / 10);
+for (let j = 0; j < 5; j++) GLONS.push(Math.round((D_LON0 + j * 0.3) * 10) / 10);
+const CUR_POINTS = [], WIND_POINTS = [];
+GLATS.forEach((lat, gi) => GLONS.forEach((lon, gj) => {
+  WIND_POINTS.push({ lat, lon, gi, gj });
+  const e = elevAt(lat, lon);
+  if (e === null || e < 400) CUR_POINTS.push({ lat, lon, gi, gj });
+}));
+/* 波格子（0.1°、沿岸ボックス 49地点） */
+const WLATS = [], WLONS = [], WAVE_POINTS = [];
+for (let i = 0; i < 7; i++) WLATS.push(Math.round((407 / 10 + i * 0.1) * 10) / 10);
+for (let j = 0; j < 7; j++) WLONS.push(Math.round((140 + j * 0.1) * 10) / 10);
+WLATS.forEach((lat) => WLONS.forEach((lon) => WAVE_POINTS.push({ lat, lon })));
+const key = (p) => p.lat.toFixed(1) + "," + p.lon.toFixed(1);
+
+/* ================= 状態 ================= */
+const HOMEKEY = "driftread_home_point", CACHEKEY = "driftread-cache-v2:";   // v2: 陸セルの落下と返却座標の保存を含むため v1 キャッシュは読み替えない
+function isValidHomeCoord(lat, lon) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return false;
+  if (lat < D_LAT0 || lat > D_LAT0 + 1.5 || lon < D_LON0 || lon > D_LON0 + 1.2) return false;
+  return !onLand(lat, lon);
+}
+function loadHomePoint() {
+  try {
+    const raw = localStorage.getItem(HOMEKEY);
+    if (!raw) return null;
+    const obj = JSON.parse(raw);
+    if (!obj || typeof obj !== "object") return null;
+    const lat = Number(obj.lat), lon = Number(obj.lon);
+    return isValidHomeCoord(lat, lon) ? { lat, lon } : null;
+  } catch (e) { return null; }
+}
+function saveHomePoint(pt) {
+  try {
+    if (pt && isValidHomeCoord(pt.lat, pt.lon)) {
+      localStorage.setItem(HOMEKEY, JSON.stringify({ lat: Number(pt.lat.toFixed(5)), lon: Number(pt.lon.toFixed(5)) }));
+    } else {
+      localStorage.removeItem(HOMEKEY);
+    }
+  } catch (e) { /* 保存できなくても動作は続ける */ }
+}
+const state = {
+  view: "cur", layer: "primary", date: todayStr(), t: nowHours(),
+  playing: false, wantPlay: !(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches),
+  home: loadHomePoint(), tap: null, probe: null, loaded: false,
+};
+function todayStr() { const d = new Date(Date.now() + 9 * 3600 * 1000); return d.getUTCFullYear() + "-" + pad(d.getUTCMonth() + 1) + "-" + pad(d.getUTCDate()); }
+function nowHours() { const d = new Date(Date.now() + 9 * 3600 * 1000); return d.getUTCHours() + d.getUTCMinutes() / 60 + d.getUTCSeconds() / 3600; }
+function pad(n) { return (n < 10 ? "0" : "") + n; }
+const MIN_DATE = "2022-01-01";
+function maxDateStr() { return shiftStr(todayStr(), 14); }
+function shiftStr(s, n) {
+  const [y, m, d] = s.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + n));
+  return dt.getUTCFullYear() + "-" + pad(dt.getUTCMonth() + 1) + "-" + pad(dt.getUTCDate());
+}
+function dateTag(s) { const t = todayStr(); return s < t ? "過去" : s > t ? "予報" : "本日"; }
+
+/* ================= データ層 ================= */
+const days = {};   // date -> { cur:{key:{u:[25],v:[25]}}, wind:{key:{u,v,sp,from}}, waves:{key:{...}}, curState, windState, waveState }
+function dayData(date) {
+  if (!days[date]) days[date] = { cur: null, wind: null, waves: null, curState: "idle", windState: "idle", waveState: "idle" };
+  return days[date];
+}
+let rlNote = "";
+function noteRL(r) {
+  const rem = r.headers.get("X-RateLimit-Remaining"), lim = r.headers.get("X-RateLimit-Limit");
+  if (rem !== null && lim !== null) rlNote = "API残量 " + rem + "/" + lim;
+}
+const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
+async function getJSON(url) {
+  let r = await fetch(url);
+  noteRL(r);
+  if (r.status === 429) {           // レート制限では試行を消費せず待って再試行
+    const ra = parseInt(r.headers.get("Retry-After") || "10", 10);
+    setLoadText("再試行中", null);
+    await sleep(Math.min(isNaN(ra) ? 10 : ra, 30) * 1000);
+    r = await fetch(url); noteRL(r);
+  }
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return r.json();
+}
+function cacheSave(date, kind, obj) {
+  try {
+    const keys = Object.keys(localStorage).filter((k) => k.startsWith(CACHEKEY));
+    if (keys.length > 24) keys.slice(0, keys.length - 24).forEach((k) => localStorage.removeItem(k));
+    localStorage.setItem(CACHEKEY + date + ":" + kind, JSON.stringify(obj));
+  } catch (e) { /* 保存できなくても動作は続ける */ }
+}
+function cacheLoad(date, kind) {
+  try { const s = localStorage.getItem(CACHEKEY + date + ":" + kind); return s ? JSON.parse(s) : null; }
+  catch (e) { return null; }
+}
+function marineUrl(points, vars, date) {
+  return "https://marine-api.open-meteo.com/v1/marine?latitude=" + points.map((p) => p.lat).join(",") +
+    "&longitude=" + points.map((p) => p.lon).join(",") + "&hourly=" + vars +
+    "&start_date=" + date + "&end_date=" + date + "&timezone=Asia%2FTokyo&timeformat=unixtime";
+}
+function toUV(speed, dirToDeg) {
+  const rad = dirToDeg * Math.PI / 180;
+  return [speed * Math.sin(rad), speed * Math.cos(rad)];   // [東向き, 北向き]
+}
+function series25(velArr, dirArr, negate) {
+  const u = new Array(25).fill(null), v = new Array(25).fill(null);
+  for (let h = 0; h < 24; h++) {
+    const s = velArr ? velArr[h] : null, d = dirArr ? dirArr[h] : null;
+    if (s === null || s === undefined || d === null || d === undefined) continue;
+    const [uu, vv] = toUV(s, negate ? d + 180 : d);
+    u[h] = uu; v[h] = vv;
+  }
+  u[24] = u[23]; v[24] = v[23];   // 24:00 は 23:00 の流用（原典仕様）
+  return { u, v };
+}
+function matchPoints(items, points) {
+  const used = new Set(), out = {};
+  for (const it of items || []) {
+    let best = null, bd = 1e9;
+    for (const p of points) {
+      if (used.has(key(p))) continue;
+      const dd = Math.abs(it.latitude - p.lat) + Math.abs(it.longitude - p.lon);
+      if (dd < bd) { bd = dd; best = p; }
+    }
+    if (best && bd < 0.25) { used.add(key(best)); out[key(best)] = it; }
+  }
+  return out;
+}
+async function fetchCurrents(date, onProgress) {
+  const dd = dayData(date);
+  if (dd.curState === "done") return;
+  const cached = cacheLoad(date, "cur");
+  if (cached) { dd.cur = cached; dd.curState = "done"; return; }
+  dd.curState = "loading";
+  const coarse = CUR_POINTS.filter((p) => p.gi % 2 === 0 && p.gj % 2 === 0);
+  const rest = CUR_POINTS.filter((p) => !(p.gi % 2 === 0 && p.gj % 2 === 0));
+  const acc = {};
+  let done = 0;
+  for (const chunk of [coarse, rest]) {
+    const j = await getJSON(marineUrl(chunk, "ocean_current_velocity,ocean_current_direction", date));
+    const items = Array.isArray(j) ? j : [j];
+    const m = matchPoints(items, chunk);
+    for (const p of chunk) {
+      const it = m[key(p)];
+      /* 元実装（スペース版）の復元: API が返したセル座標が陸なら取り込まない。
+         沿岸の要求点は海セルへスナップされた返却値が使われるため、要求点自体は陸でも落とさない */
+      if (it && it.hourly && !onLand(it.latitude, it.longitude)) {
+        const s = series25(it.hourly.ocean_current_velocity, it.hourly.ocean_current_direction, false);
+        s.rlat = it.latitude; s.rlon = it.longitude;   // 描画位置は要求点でなく返却セル座標
+        acc[key(p)] = s;
+      }
+      done++;
+      if (onProgress) onProgress(done, CUR_POINTS.length);
+    }
+    if (state.date === date) { dd.cur = acc; draw(); }
+  }
+  dd.cur = acc; dd.curState = "done";
+  cacheSave(date, "cur", acc);
+}
+async function fetchWind(date) {
+  const dd = dayData(date);
+  if (dd.windState === "done" || dd.windState === "loading") return;
+  const cached = cacheLoad(date, "wind");
+  if (cached) { dd.wind = cached; dd.windState = "done"; return; }
+  dd.windState = "loading";
+  const threshold = shiftStr(todayStr(), -80);
+  const base = date >= threshold ? "https://api.open-meteo.com/v1/forecast" : "https://archive-api.open-meteo.com/v1/archive";
+  const url = base + "?latitude=" + WIND_POINTS.map((p) => p.lat).join(",") + "&longitude=" + WIND_POINTS.map((p) => p.lon).join(",") +
+    "&hourly=wind_speed_10m,wind_direction_10m&wind_speed_unit=ms&start_date=" + date + "&end_date=" + date +
+    "&timezone=Asia%2FTokyo&timeformat=unixtime";
+  const j = await getJSON(url);
+  const items = Array.isArray(j) ? j : [j];
+  const m = matchPoints(items, WIND_POINTS);
+  const out = {};
+  for (const p of WIND_POINTS) {
+    const it = m[key(p)];
+    if (it && it.hourly) out[key(p)] = series25(it.hourly.wind_speed_10m, it.hourly.wind_direction_10m, true); // FROM→TOへ反転
+  }
+  dd.wind = out; dd.windState = "done";
+  cacheSave(date, "wind", out);
+}
+async function fetchWaves(date) {
+  const dd = dayData(date);
+  if (dd.waveState === "done" || dd.waveState === "loading") return;
+  const cached = cacheLoad(date, "waves");
+  if (cached) { dd.waves = cached; dd.waveState = "done"; return; }
+  dd.waveState = "loading";
+  const j = await getJSON(marineUrl(WAVE_POINTS, "wave_height,wave_direction,wave_period,swell_wave_height,swell_wave_direction,swell_wave_period", date));
+  const items = Array.isArray(j) ? j : [j];
+  const m = matchPoints(items, WAVE_POINTS);
+  const out = {};
+  const scal25 = (arr) => { const a = new Array(25).fill(null); for (let h = 0; h < 24; h++) a[h] = arr ? arr[h] : null; a[24] = a[23]; return a; };
+  for (const p of WAVE_POINTS) {
+    const it = m[key(p)];
+    if (!it || !it.hourly) continue;
+    if (onLand(it.latitude, it.longitude)) continue;   // 陸セルは取り込まない（海流と同じ元実装の落下）
+    const wv = series25(it.hourly.wave_height, it.hourly.wave_direction, true);
+    const sw = series25(it.hourly.swell_wave_height, it.hourly.swell_wave_direction, true);
+    out[key(p)] = { u: wv.u, v: wv.v, h: scal25(it.hourly.wave_height), per: scal25(it.hourly.wave_period),
+                   su: sw.u, sv: sw.v, sh: scal25(it.hourly.swell_wave_height), sper: scal25(it.hourly.swell_wave_period),
+                   rlat: it.latitude, rlon: it.longitude };
+  }
+  dd.waves = out; dd.waveState = "done";
+  cacheSave(date, "waves", out);
+}
+function sampleUV(s, t) {
+  if (!s) return null;
+  const h = Math.min(23, Math.floor(t)), f = t - h;
+  const u0 = s.u[h], u1 = s.u[h + 1], v0 = s.v[h], v1 = s.v[h + 1];
+  if (u0 === null || v0 === null) {
+    if (u1 === null || v1 === null) return null;
+    return { u: u1, v: v1 };
+  }
+  if (u1 === null || v1 === null) return { u: u0, v: v0 };
+  return { u: u0 + (u1 - u0) * f, v: v0 + (v1 - v0) * f };
+}
+function sample1(arr, t) {
+  if (!arr) return null;
+  const h = Math.min(23, Math.floor(t)), f = t - h;
+  const a = arr[h], b = arr[h + 1];
+  if (a === null || a === undefined) return (b === null || b === undefined) ? null : b;
+  if (b === null || b === undefined) return a;
+  return a + (b - a) * f;
+}
+function vecToDir(u, v) {  // TO方位（北=0、時計回り）
+  let d = Math.atan2(u, v) * 180 / Math.PI;
+  return (d + 360) % 360;
+}
+</script>
+<script>
+"use strict";
+/* ================= 投影・描画 ================= */
+const cv = document.getElementById("map"), ctx = cv.getContext("2d");
+let W = 0, H = 0, DPR = 1, proj = { s: 1, kx: 1, cx: 0, cy: 0 };
+let camCenter = null, camAnimId = 0;
+function clampCam(lat, lon, s, kx) {
+  const v = VIEWS[state.view];
+  const halfLon = W ? (W / 2) / (kx * s) : 0.6;
+  const halfLat = H ? (H / 2) / s : 0.75;
+  const cx = halfLon < 0.6 ? Math.max(D_LON0 + halfLon, Math.min(D_LON0 + 1.2 - halfLon, lon)) : v.clon;
+  const cy = halfLat < 0.75 ? Math.max(D_LAT0 + halfLat, Math.min(D_LAT0 + 1.5 - halfLat, lat)) : v.clat;
+  return { cx, cy };
+}
+function setupProj() {
+  const v = VIEWS[state.view];
+  const kx = Math.cos(v.clat * Math.PI / 180);
+  const s = Math.max(W / (v.lonSpan * kx), H / v.latSpan);
+  const c = camCenter ? clampCam(camCenter.lat, camCenter.lon, s, kx) : { cx: v.clon, cy: v.clat };
+  proj = { s, kx, cx: c.cx, cy: c.cy };
+}
+function animateCameraTo(lat, lon) {
+  if (camAnimId) { cancelAnimationFrame(camAnimId); camAnimId = 0; }
+  const v = VIEWS[state.view];
+  const target = (lat != null && lon != null)
+    ? clampCam(lat, lon, proj.s, proj.kx)
+    : { cx: v.clon, cy: v.clat };
+  camCenter = (lat != null && lon != null) ? { lat: target.cy, lon: target.cx } : null;
+  const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const startCx = proj.cx, startCy = proj.cy;
+  if (reduce || (Math.abs(target.cx - startCx) < 1e-4 && Math.abs(target.cy - startCy) < 1e-4)) {
+    proj.cx = target.cx; proj.cy = target.cy;
+    draw(); updateProbePanel();
+    return;
+  }
+  draw(); updateProbePanel();
+  const dur = 320, t0 = performance.now();
+  function step(now) {
+    const p = Math.min(1, (now - t0) / dur);
+    const e = 1 - Math.pow(1 - p, 3);
+    proj.cx = startCx + (target.cx - startCx) * e;
+    proj.cy = startCy + (target.cy - startCy) * e;
+    draw(); updateProbePanel();
+    if (p < 1) camAnimId = requestAnimationFrame(step);
+    else camAnimId = 0;
+  }
+  camAnimId = requestAnimationFrame(step);
+}
+function xy(lat, lon) { return [W / 2 + (lon - proj.cx) * proj.kx * proj.s, H / 2 - (lat - proj.cy) * proj.s]; }
+function inv(x, y) { return { lat: proj.cy - (y - H / 2) / proj.s, lon: proj.cx + (x - W / 2) / (proj.kx * proj.s) }; }
+function resize() {
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  W = window.innerWidth; H = window.innerHeight;
+  cv.width = W * DPR; cv.height = H * DPR;
+  setupProj(); draw(); drawStrip(); updateProbePanel();
+}
+const D_SUB = 6, D_W = (D_NLON - 1) * D_SUB + 1, D_H = (D_NLAT - 1) * D_SUB + 1;
+const dOff = document.createElement("canvas");
+dOff.width = D_W; dOff.height = D_H;
+(function paintDepth() {
+  const g = dOff.getContext("2d"); if (!g) return;
+  const img = g.createImageData(D_W, D_H);
+  for (let y = 0; y < D_H; y++) {
+    const fr = (D_H - 1 - y) / D_SUB;
+    const r0 = Math.min(D_NLAT - 2, Math.floor(fr)), tr = fr - r0;
+    const row0 = r0 * D_NLON, row1 = (r0 + 1) * D_NLON;
+    for (let x = 0; x < D_W; x++) {
+      const fc = x / D_SUB;
+      const c0 = Math.min(D_NLON - 2, Math.floor(fc)), tc = fc - c0;
+      const e0 = DEPTH[row0 + c0] * (1 - tc) + DEPTH[row0 + c0 + 1] * tc;
+      const e1 = DEPTH[row1 + c0] * (1 - tc) + DEPTH[row1 + c0 + 1] * tc;
+      const eP = e0 * (1 - tr) + e1 * tr;
+      const eL = inLake(D_LAT0 + fr / 60, D_LON0 + fc / 60) ? -5 : (inLand(D_LAT0 + fr / 60, D_LON0 + fc / 60) ? 5 : eP);
+      const col = depthColor(eL);
+      const o = (y * D_W + x) * 4;
+      img.data[o] = col[0]; img.data[o + 1] = col[1]; img.data[o + 2] = col[2]; img.data[o + 3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+})();
+function depthColor(e) {
+  if (e >= 0) { const t = Math.min(1, e / 1200); return [Math.round(23 + 14 * t), Math.round(56 + 16 * t), Math.round(76 + 16 * t)]; }
+  const d = -e;
+  const bands = [[0, [143, 208, 221]], [20, [111, 182, 204]], [50, [79, 151, 184]], [100, [58, 124, 163]], [200, [42, 98, 140]], [500, [28, 74, 112]], [1000, [18, 55, 87]], [2600, [10, 42, 68]]];
+  for (let i = 1; i < bands.length; i++) {
+    if (d <= bands[i][0]) {
+      const f = (d - bands[i - 1][0]) / (bands[i][0] - bands[i - 1][0]);
+      return [0, 1, 2].map((k) => Math.round(bands[i - 1][1][k] + (bands[i][1][k] - bands[i - 1][1][k]) * f));
+    }
+  }
+  return bands[bands.length - 1][1];
+}
+const rgb = (c) => "rgb(" + c[0] + "," + c[1] + "," + c[2] + ")";
+function rampColor(stops, val) {
+  if (val <= stops[0][0]) return rgb(stops[0][1]);
+  for (let i = 1; i < stops.length; i++) {
+    if (val <= stops[i][0]) {
+      const f = (val - stops[i - 1][0]) / (stops[i][0] - stops[i - 1][0]);
+      return rgb([0, 1, 2].map((k) => Math.round(stops[i - 1][1][k] + (stops[i][1][k] - stops[i - 1][1][k]) * f)));
+    }
+  }
+  return rgb(stops[stops.length - 1][1]);
+}
+const CUR_RAMP = [[0, [47, 127, 208]], [0.8, [47, 188, 216]], [1.5, [53, 208, 165]], [2.2, [168, 216, 62]], [2.7, [245, 197, 66]], [3.1, [240, 138, 60]], [3.6, [239, 83, 80]]];
+const WIND_RAMP = [[0, [127, 212, 230]], [5, [53, 208, 165]], [10, [245, 197, 66]], [15, [239, 83, 80]]];
+const WAVE_RAMP = [[0, [47, 127, 208]], [1, [53, 190, 200]], [2, [245, 197, 66]], [3, [239, 83, 80]]];
+function rampCss(stops) { return stops.map((s) => rgb(s[1]) + " " + Math.round(s[0] / stops[stops.length - 1][0] * 100) + "%").join(","); }
+function arrow(x, y, dirDeg, len, color, lw) {
+  const a = dirDeg * Math.PI / 180, dx = Math.sin(a) * len, dy = -Math.cos(a) * len;
+  const x2 = x + dx, y2 = y + dy, hl = Math.min(8, len * 0.38);
+  ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x2, y2);
+  const ha = a + Math.PI * 0.83, hb = a - Math.PI * 0.83;
+  ctx.moveTo(x2, y2); ctx.lineTo(x2 + Math.sin(ha) * hl, y2 - Math.cos(ha) * hl);
+  ctx.moveTo(x2, y2); ctx.lineTo(x2 + Math.sin(hb) * hl, y2 - Math.cos(hb) * hl);
+  ctx.stroke();
+}
+function dot(x, y) { ctx.fillStyle = "rgba(210,235,244,.55)"; ctx.beginPath(); ctx.arc(x, y, 1.8, 0, 7); ctx.fill(); }
+function barb(x, y, u, v) {
+  const sp = Math.hypot(u, v);
+  ctx.strokeStyle = "rgba(245,239,226,.92)"; ctx.fillStyle = ctx.strokeStyle; ctx.lineWidth = 1.2; ctx.lineCap = "round";
+  if (sp < 0.5) { ctx.beginPath(); ctx.arc(x, y, 3.2, 0, 7); ctx.stroke(); return; }
+  const a = Math.atan2(u, v), L = 27, dx = Math.sin(a), dy = -Math.cos(a);
+  const tx = x - dx * L / 2, ty = y - dy * L / 2, hx = x + dx * L / 2, hy = y + dy * L / 2;
+  ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(hx, hy); ctx.stroke();
+  const fx = Math.sin(a + 2.25), fy = -Math.cos(a + 2.25);
+  let rem = sp, pos = 0;
+  const drawF = (len) => { const bx = tx + dx * pos, by = ty + dy * pos; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + fx * len, by + fy * len); ctx.stroke(); pos += 3.4; };
+  const pen = Math.floor(rem / 10); rem -= pen * 10;
+  for (let i = 0; i < pen; i++) {
+    const bx = tx + dx * pos, by = ty + dy * pos, bx2 = tx + dx * (pos + 7), by2 = ty + dy * (pos + 7);
+    ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + fx * 11, by + fy * 11); ctx.lineTo(bx2, by2); ctx.closePath(); ctx.fill(); pos += 8;
+  }
+  const longs = Math.floor(rem / 5); rem -= longs * 5;
+  for (let i = 0; i < longs; i++) drawF(11);
+  if (rem >= 2.5) drawF(6);
+}
+function windAt(lat, lon, t) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+  if (lat < D_LAT0 || lat > D_LAT0 + 1.5 || lon < D_LON0 || lon > D_LON0 + 1.2) return null;
+  const dd = dayData(state.date); if (!dd.wind) return null;
+  const fx = (lon - D_LON0) / 0.3, fy = (lat - D_LAT0) / 0.3;
+  const j0 = Math.max(0, Math.min(3, Math.floor(fx))), i0 = Math.max(0, Math.min(4, Math.floor(fy)));
+  const tx = Math.min(1, Math.max(0, fx - j0)), ty = Math.min(1, Math.max(0, fy - i0));
+  let u = 0, v = 0, w = 0;
+  [[i0, j0, (1 - tx) * (1 - ty)], [i0, j0 + 1, tx * (1 - ty)], [i0 + 1, j0, (1 - tx) * ty], [i0 + 1, j0 + 1, tx * ty]].forEach(([i, j, wt]) => {
+    const s = dd.wind[key({ lat: GLATS[i], lon: GLONS[j] })]; if (!s) return;
+    const sm = sampleUV(s, t); if (!sm || !Number.isFinite(sm.u) || !Number.isFinite(sm.v)) return;
+    u += sm.u * wt; v += sm.v * wt; w += wt;
+  });
+  return w > 0 ? { u: u / w, v: v / w } : null;
+}
+function drawBarbs() {
+  for (let i = 0; i < 5; i++) for (let j = 0; j < 4; j++) {
+    const lat = GLATS[i] + 0.15, lon = GLONS[j] + 0.15;
+    const w = windAt(lat, lon, state.t); if (!w) continue;
+    const [x, y] = xy(lat, lon);
+    if (x < -30 || x > W + 30 || y < -30 || y > H + 30) continue;
+    barb(x, y, w.u, w.v);
+  }
+}
+function drawWindArrows() {
+  const dd = dayData(state.date); if (!dd.wind) return;
+  for (const p of WIND_POINTS) {
+    const s = dd.wind[key(p)]; const sm = s && sampleUV(s, state.t); if (!sm) continue;
+    const sp = Math.hypot(sm.u, sm.v); const [x, y] = xy(p.lat, p.lon);
+    if (sp < 0.5) { ctx.strokeStyle = "rgba(245,239,226,.8)"; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(x, y, 3, 0, 7); ctx.stroke(); }
+    else arrow(x, y, vecToDir(sm.u, sm.v), 12 + Math.min(sp, 15) / 15 * 40, rampColor(WIND_RAMP, sp), 2);
+  }
+}
+function drawContours() {
+  const levels = [20, 50, 100, 200, 500, 1000];
+  ctx.save(); ctx.strokeStyle = "rgba(215,238,246,.30)"; ctx.lineWidth = 1; ctx.beginPath();
+  const dep = (r, c) => inLake(D_LAT0 + r / 60, D_LON0 + c / 60) ? 5 : (inLand(D_LAT0 + r / 60, D_LON0 + c / 60) ? -5 : -DEPTH[r * D_NLON + c]);
+  for (const L of levels) {
+    for (let r = 0; r < D_NLAT - 1; r++) for (let c = 0; c < D_NLON - 1; c++) {
+      const a = dep(r, c), b = dep(r, c + 1), cc = dep(r + 1, c + 1), d = dep(r + 1, c);
+      let idx = 0;
+      if (a > L) idx |= 1; if (b > L) idx |= 2; if (cc > L) idx |= 4; if (d > L) idx |= 8;
+      if (idx === 0 || idx === 15) continue;
+      const latS = D_LAT0 + r / 60, latN = D_LAT0 + (r + 1) / 60, lonW = D_LON0 + c / 60, lonE = D_LON0 + (c + 1) / 60;
+      const A = xy(latS, lonW), B = xy(latS, lonE), C = xy(latN, lonE), Dp = xy(latN, lonW);
+      const lp = (v1, v2, p1, p2) => { const f = (L - v1) / (v2 - v1); return [p1[0] + (p2[0] - p1[0]) * f, p1[1] + (p2[1] - p1[1]) * f]; };
+      const eS = () => lp(a, b, A, B), eE = () => lp(b, cc, B, C), eN = () => lp(d, cc, Dp, C), eW = () => lp(a, d, A, Dp);
+      const seg = (p, q) => { ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); };
+      switch (idx) {
+        case 1: case 14: seg(eW(), eS()); break;
+        case 2: case 13: seg(eS(), eE()); break;
+        case 3: case 12: seg(eW(), eE()); break;
+        case 4: case 11: seg(eE(), eN()); break;
+        case 5: seg(eW(), eN()); seg(eS(), eE()); break;
+        case 6: case 9: seg(eS(), eN()); break;
+        case 7: case 8: seg(eW(), eN()); break;
+        case 10: seg(eW(), eS()); seg(eE(), eN()); break;
+      }
+    }
+  }
+  ctx.stroke(); ctx.restore();
+}
+/* 矢印の描画位置: 保存された返却セル座標（無い旧データでは要求点にフォールバック）。
+   陸判定もここで揃え、取り込み側で落ちなかった旧キャッシュ由来の陸セルを描画側でも落とす */
+function cellPos(s, p) {
+  const lat = s && s.rlat != null ? s.rlat : p.lat;
+  const lon = s && s.rlon != null ? s.rlon : p.lon;
+  return { lat, lon, land: onLand(lat, lon) };
+}
+function draw() {
+  if (!W || !ctx) return;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.fillStyle = "#0a2e44"; ctx.fillRect(0, 0, W, H);
+  const tl = xy(D_LAT0 + 1.5, D_LON0), br = xy(D_LAT0, D_LON0 + 1.2);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(dOff, tl[0], tl[1], br[0] - tl[0], br[1] - tl[1]);
+  ctx.strokeStyle = "rgba(220,240,248,.05)"; ctx.lineWidth = 1; ctx.beginPath();
+  for (let la = 40.2; la <= 41.71; la += 0.3) { const [x1, y1] = xy(la, proj.cx - 2), [x2, y2] = xy(la, proj.cx + 2); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); }
+  for (let lo = 139.5; lo <= 140.71; lo += 0.3) { const [x1, y1] = xy(proj.cy - 2, lo), [x2, y2] = xy(proj.cy + 2, lo); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); }
+  ctx.stroke();
+  drawContours();
+  const dd = dayData(state.date), t = state.t;
+  if (state.view === "cur") {
+    if (state.layer !== "wind" && dd.cur) {
+      const drawn = new Set();
+      for (const p of CUR_POINTS) {
+        const s = dd.cur[key(p)]; if (!s) continue;
+        const cp = cellPos(s, p);
+        if (cp.land) continue;   // 陸上のセルは描かない
+        const dk = cp.lat.toFixed(3) + "," + cp.lon.toFixed(3);
+        if (drawn.has(dk)) continue;   // 同一セルへの重ね描き防止（元実装の buildDrawCells 相当）
+        drawn.add(dk);
+        const sm = sampleUV(s, t); const [x, y] = xy(cp.lat, cp.lon);
+        if (!sm) { dot(x, y); continue; }
+        const sp = Math.hypot(sm.u, sm.v);
+        if (sp < 0.07) dot(x, y);
+        else arrow(x, y, vecToDir(sm.u, sm.v), 13 + Math.min(sp / 3.2, 1.3) * 40, rampColor(CUR_RAMP, sp), 2.2);
+      }
+    }
+    if (state.layer === "both") drawBarbs();
+    if (state.layer === "wind") drawWindArrows();
+  } else {
+    if (state.layer !== "wind" && dd.waves) {
+      const drawn = new Set();
+      for (const p of WAVE_POINTS) {
+        const s = dd.waves[key(p)]; if (!s) continue;
+        const cp = cellPos(s, p);
+        if (cp.land) continue;   // 陸上のセルは描かない
+        const dk = cp.lat.toFixed(3) + "," + cp.lon.toFixed(3);
+        if (drawn.has(dk)) continue;
+        const h = sample1(s.h, t), sm = sampleUV(s, t); if (h === null || !sm) continue;
+        drawn.add(dk);
+        const [x, y] = xy(cp.lat, cp.lon);
+        arrow(x, y, vecToDir(sm.u, sm.v), 15 + Math.min(h, 3) / 3 * 32, rampColor(WAVE_RAMP, h), 4.6);
+        const sh = sample1(s.sh, t), ssm = sampleUV({ u: s.su, v: s.sv }, t);
+        if (sh !== null && ssm && sh > 0.05) arrow(x, y, vecToDir(ssm.u, ssm.v), 11 + Math.min(sh, 3) / 3 * 26, "rgba(205,232,242,.8)", 1.5);
+      }
+    }
+    if (state.layer === "both") drawBarbs();
+    if (state.layer === "wind") drawWindArrows();
+  }
+  if (state.home) {
+    const [hx, hy] = xy(state.home.lat, state.home.lon);
+    ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(hx, hy, 7, 0, 7); ctx.stroke();
+    ctx.fillStyle = "#ffb35c"; ctx.beginPath(); ctx.arc(hx, hy, 3, 0, 7); ctx.fill();
+  }
+  updateScale();
+}
+function updateScale() {
+  const kmPerPx = 111.32 / proj.s;
+  const cands = [0.5, 1, 2, 5, 10, 20, 50, 100];
+  let seg = cands[0];
+  for (const c of cands) if (c * 2 <= kmPerPx * 150) seg = c;
+  const wpx = Math.round(seg / kmPerPx) * 2;
+  document.getElementById("scalebar").innerHTML =
+    '<div class="track" style="width:' + wpx + 'px"><div></div><div></div></div>' +
+    '<div class="labs num" style="width:' + wpx + 'px"><span>0</span><span>' + seg + '</span><span>' + seg * 2 + ' km</span></div>';
+}
+
+/* ================= 地点パネル・凡例・ストリップ ================= */
+const pad3 = (d) => String(Math.round(d) % 360).padStart(3, "0");
+function haversineKm(a, b) {
+  const R = 6371, p1 = a.lat * Math.PI / 180, p2 = b.lat * Math.PI / 180;
+  const dp = (b.lat - a.lat) * Math.PI / 180, dl = (b.lon - a.lon) * Math.PI / 180;
+  const h = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+const DIR16 = ["北", "北北東", "北東", "東北東", "東", "東南東", "南東", "南南東",
+               "南", "南南西", "南西", "西南西", "西", "西北西", "北西", "北北西"];
+function dirTo16(deg) {
+  return DIR16[Math.round(((deg % 360) + 360) % 360 / 22.5) % 16];
+}
+function currentAt(lat, lon, t) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+  if (lat < D_LAT0 || lat > D_LAT0 + 1.5 || lon < D_LON0 || lon > D_LON0 + 1.2) return null;
+  const e = elevAt(lat, lon);
+  if (e === null || e >= 0) return null;
+  const dd = dayData(state.date);
+  if (!dd.cur) return null;
+  const fx = (lon - D_LON0) / 0.3, fy = (lat - D_LAT0) / 0.3;
+  const j0 = Math.max(0, Math.min(3, Math.floor(fx))), i0 = Math.max(0, Math.min(4, Math.floor(fy)));
+  const tx = Math.min(1, Math.max(0, fx - j0)), ty = Math.min(1, Math.max(0, fy - i0));
+  let u = 0, v = 0, w = 0;
+  [[i0, j0, (1 - tx) * (1 - ty)], [i0, j0 + 1, tx * (1 - ty)], [i0 + 1, j0, (1 - tx) * ty], [i0 + 1, j0 + 1, tx * ty]].forEach(([i, j, wt]) => {
+    const p = { lat: GLATS[i], lon: GLONS[j] };
+    const s = dd.cur[key(p)]; if (!s || cellPos(s, p).land) return;
+    const sm = sampleUV(s, t); if (!sm || !Number.isFinite(sm.u) || !Number.isFinite(sm.v)) return;
+    u += sm.u * wt; v += sm.v * wt; w += wt;
+  });
+  if (w > 0) return { u: u / w, v: v / w };
+  let best = null, bd = 0.35 * 0.35;
+  for (const p of CUR_POINTS) {
+    const s = dd.cur[key(p)]; if (!s) continue;
+    const cp = cellPos(s, p); if (cp.land) continue;
+    const sm = sampleUV(s, t); if (!sm || !Number.isFinite(sm.u) || !Number.isFinite(sm.v)) continue;
+    const d2 = (cp.lat - lat) ** 2 + (cp.lon - lon) ** 2;
+    if (d2 < bd) { bd = d2; best = sm; }
+  }
+  return best;
+}
+function waveAt(lat, lon, t) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+  if (lat < WLATS[0] || lat > WLATS[6] || lon < WLONS[0] || lon > WLONS[6]) return null;
+  const e = elevAt(lat, lon);
+  if (e === null || e >= 0) return null;
+  const dd = dayData(state.date);
+  if (!dd.waves) return null;
+  const fx = (lon - WLONS[0]) / 0.1, fy = (lat - WLATS[0]) / 0.1;
+  const j0 = Math.max(0, Math.min(5, Math.floor(fx))), i0 = Math.max(0, Math.min(5, Math.floor(fy)));
+  const tx = Math.min(1, Math.max(0, fx - j0)), ty = Math.min(1, Math.max(0, fy - i0));
+  let hSum = 0, hw = 0, perSum = 0, perw = 0, uSum = 0, vSum = 0, uvw = 0;
+  let shSum = 0, shw = 0, sperSum = 0, sperw = 0, suSum = 0, svSum = 0, suvw = 0;
+  [[i0, j0, (1 - tx) * (1 - ty)], [i0, j0 + 1, tx * (1 - ty)], [i0 + 1, j0, (1 - tx) * ty], [i0 + 1, j0 + 1, tx * ty]].forEach(([i, j, wt]) => {
+    if (wt <= 0) return;
+    const p = { lat: WLATS[i], lon: WLONS[j] };
+    const s = dd.waves[key(p)]; if (!s || cellPos(s, p).land) return;
+    const hv = sample1(s.h, t); if (hv !== null && Number.isFinite(hv)) { hSum += hv * wt; hw += wt; }
+    const pv = sample1(s.per, t); if (pv !== null && Number.isFinite(pv)) { perSum += pv * wt; perw += wt; }
+    const sm = sampleUV(s, t); if (sm && Number.isFinite(sm.u) && Number.isFinite(sm.v)) { uSum += sm.u * wt; vSum += sm.v * wt; uvw += wt; }
+    const shv = sample1(s.sh, t); if (shv !== null && Number.isFinite(shv)) { shSum += shv * wt; shw += wt; }
+    const spv = sample1(s.sper, t); if (spv !== null && Number.isFinite(spv)) { sperSum += spv * wt; sperw += wt; }
+    const ssm = sampleUV({ u: s.su, v: s.sv }, t); if (ssm && Number.isFinite(ssm.u) && Number.isFinite(ssm.v)) { suSum += ssm.u * wt; svSum += ssm.v * wt; suvw += wt; }
+  });
+  if (hw > 0 || uvw > 0) {
+    const u = uvw > 0 ? uSum / uvw : null, v = uvw > 0 ? vSum / uvw : null;
+    const su = suvw > 0 ? suSum / suvw : null, sv = suvw > 0 ? svSum / suvw : null;
+    return {
+      h: hw > 0 ? hSum / hw : null,
+      per: perw > 0 ? perSum / perw : null,
+      from: (u !== null && Math.hypot(u, v) > 1e-6) ? (vecToDir(u, v) + 180) % 360 : null,
+      sh: shw > 0 ? shSum / shw : null,
+      sper: sperw > 0 ? sperSum / sperw : null,
+      sfrom: (su !== null && Math.hypot(su, sv) > 1e-6) ? (vecToDir(su, sv) + 180) % 360 : null,
+    };
+  }
+  let best = null, bd = 0.15 * 0.15;
+  for (const p of WAVE_POINTS) {
+    const s = dd.waves[key(p)]; if (!s) continue;
+    const cp = cellPos(s, p); if (cp.land) continue;
+    const hv = sample1(s.h, t), sm = sampleUV(s, t);
+    if (hv === null && !sm) continue;
+    const d2 = (cp.lat - lat) ** 2 + (cp.lon - lon) ** 2;
+    if (d2 < bd) { bd = d2; best = s; }
+  }
+  if (!best) return null;
+  const sm = sampleUV(best, t), ssm = sampleUV({ u: best.su, v: best.sv }, t);
+  return {
+    h: sample1(best.h, t),
+    per: sample1(best.per, t),
+    from: (sm && Math.hypot(sm.u, sm.v) > 1e-6) ? (vecToDir(sm.u, sm.v) + 180) % 360 : null,
+    sh: sample1(best.sh, t),
+    sper: sample1(best.sper, t),
+    sfrom: (ssm && Math.hypot(ssm.u, ssm.v) > 1e-6) ? (vecToDir(ssm.u, ssm.v) + 180) % 360 : null,
+  };
+}
+function predictDrift1h(lat, lon, t, fast, sm0) {
+  const KM_PER_DEG = 6371 * Math.PI / 180;
+  if (fast && sm0) {
+    /* スライド中は局所ベクトルで2段階の簡易算出（currentAt再計算を省略し、指離し時に12分割の精密値へ確定） */
+    let curLat = lat, curLon = lon;
+    const dt = 0.5;
+    for (let k = 0; k < 2; k++) {
+      const nextLat = curLat + (sm0.v * dt) / KM_PER_DEG;
+      const cosLat = Math.max(0.1, Math.cos(curLat * Math.PI / 180));
+      const nextLon = curLon + (sm0.u * dt) / (KM_PER_DEG * cosLat);
+      const e = elevAt(nextLat, nextLon);
+      if (e === null || e >= 0) break;
+      curLat = nextLat; curLon = nextLon;
+    }
+    return haversineKm({ lat, lon }, { lat: curLat, lon: curLon });
+  }
+  const steps = 12, dt = 1 / steps;
+  let curLat = lat, curLon = lon;
+  for (let k = 0; k < steps; k++) {
+    const tk = Math.min(24, t + (k + 0.5) * dt);
+    const c = currentAt(curLat, curLon, tk);
+    if (!c) break;
+    const nextLat = curLat + (c.v * dt) / KM_PER_DEG;
+    const cosLat = Math.max(0.1, Math.cos(curLat * Math.PI / 180));
+    const nextLon = curLon + (c.u * dt) / (KM_PER_DEG * cosLat);
+    const e = elevAt(nextLat, nextLon);
+    if (e === null || e >= 0) break;
+    curLat = nextLat;
+    curLon = nextLon;
+  }
+  return haversineKm({ lat, lon }, { lat: curLat, lon: curLon });
+}
+const tapProbeEl = document.getElementById("tapProbe");
+const tapProbeBodyEl = document.getElementById("tapProbeBody");
+const tapProbeActEl = document.getElementById("tapProbeAct");
+const probeMarkerEl = document.getElementById("probeMarker");
+const toastEl = document.getElementById("toast");
+let toastTimer = 0;
+function showToast(msg) {
+  if (!toastEl) return;
+  if (toastTimer) { clearTimeout(toastTimer); toastTimer = 0; }
+  toastEl.textContent = msg;
+  toastEl.classList.add("show");
+  toastTimer = window.setTimeout(() => {
+    toastEl.classList.remove("show");
+    toastTimer = 0;
+  }, 2400);
+}
+function isNearHome(lat, lon) {
+  if (!state.home) return false;
+  if (haversineKm(state.home, { lat, lon }) <= 1.2) return true;
+  const [hx, hy] = xy(state.home.lat, state.home.lon);
+  const [px, py] = xy(lat, lon);
+  return Math.hypot(px - hx, py - hy) <= 22;
+}
+function setHomePoint(lat, lon) {
+  if (!isValidHomeCoord(lat, lon)) return;
+  const wasSet = !!state.home;
+  state.home = { lat, lon };
+  saveHomePoint(state.home);
+  cancelProbeGesture(false);
+  state.probe = null;
+  state.tap = null;
+  isProbeSliding = false;
+  syncHomeToggle();
+  buildLegend();
+  draw();
+  updateReadout();
+  drawStrip();
+  updateProbePanel(false);
+  showToast(wasSet ? "ホーム地点を変更しました" : "ホーム地点を設定しました");
+}
+function clearHomePoint(keepProbe) {
+  if (!state.home) return;
+  state.home = null;
+  saveHomePoint(null);
+  if (!keepProbe) {
+    cancelProbeGesture(false);
+    state.probe = null;
+    state.tap = null;
+    isProbeSliding = false;
+  }
+  syncHomeToggle();
+  buildLegend();
+  animateCameraTo(null, null);
+  updateReadout();
+  drawStrip();
+  updateProbePanel(false);
+  showToast("ホーム地点を解除しました");
+}
+["pointerdown", "pointerup", "mousedown", "touchstart"].forEach((ev) => {
+  tapProbeEl.addEventListener(ev, (e) => e.stopPropagation());
+});
+tapProbeEl.addEventListener("click", (e) => {
+  e.stopPropagation();
+  const btn = e.target.closest("button[data-home-act]");
+  if (!btn || btn.disabled) return;
+  const act = btn.dataset.homeAct;
+  if (act === "set" && state.probe) {
+    setHomePoint(state.probe.lat, state.probe.lon);
+  } else if (act === "clear") {
+    const near = state.probe ? isNearHome(state.probe.lat, state.probe.lon) : false;
+    clearHomePoint(!near && !!state.probe);
+  }
+});
+let isProbeSliding = false;
+let lastProbeHtml = "", lastProbeActHtml = "", lastProbeW = 120, lastProbeH = 56;
+function updateProbePanel(fast) {
+  if (!state.probe) {
+    if (!tapProbeEl.hidden) tapProbeEl.hidden = true;
+    if (!probeMarkerEl.hidden) probeMarkerEl.hidden = true;
+    lastProbeHtml = "";
+    lastProbeActHtml = "";
+    return;
+  }
+  const lat = state.probe.lat, lon = state.probe.lon;
+  const useFast = fast !== undefined ? fast : isProbeSliding;
+  let html = "", hasData = false;
+  if (onLand(lat, lon)) {
+    html = '<div class="tp-nodata">陸地</div>';
+  } else if (state.view === "cur") {
+    const sm = currentAt(lat, lon, state.t);
+    if (!sm) {
+      html = '<div class="tp-nodata">—</div>';
+    } else {
+      hasData = true;
+      const sp = Math.hypot(sm.u, sm.v);
+      const dir16 = dirTo16(vecToDir(sm.u, sm.v));
+      const dist1h = predictDrift1h(lat, lon, state.t, useFast, sm);
+      html =
+        '<div class="tp-row"><span class="tp-k">流向</span><span class="tp-v">' + dir16 + '</span></div>' +
+        '<div class="tp-row"><span class="tp-k">流速</span><span class="tp-v num" style="color:' + rampColor(CUR_RAMP, sp) + '">' + sp.toFixed(2) + ' km/h</span></div>' +
+        '<div class="tp-row"><span class="tp-k">1時間到達</span><span class="tp-v num">' + dist1h.toFixed(2) + ' km</span></div>';
+    }
+  } else {
+    const wv = waveAt(lat, lon, state.t);
+    if (!wv || (wv.h === null && wv.from === null)) {
+      html = '<div class="tp-nodata">—</div>';
+    } else {
+      hasData = true;
+      const dirTxt = wv.from === null ? "—" : dirTo16(wv.from);
+      const hTxt = wv.h === null ? "—" : wv.h.toFixed(1) + " m";
+      const hCol = wv.h === null ? "inherit" : rampColor(WAVE_RAMP, wv.h);
+      const perTxt = wv.per === null ? "—" : wv.per.toFixed(1) + " s";
+      html =
+        '<div class="tp-row"><span class="tp-k">波向</span><span class="tp-v">' + dirTxt + '</span></div>' +
+        '<div class="tp-row"><span class="tp-k">波高</span><span class="tp-v num" style="color:' + hCol + '">' + hTxt + '</span></div>' +
+        '<div class="tp-row"><span class="tp-k">周期</span><span class="tp-v num">' + perTxt + '</span></div>';
+    }
+  }
+  const canSet = hasData && isValidHomeCoord(lat, lon);
+  let actHtml = "";
+  if (!state.home) {
+    actHtml = '<button type="button" class="tp-btn" data-home-act="set"' + (canSet ? '' : ' disabled') + '>◎ ホームに設定</button>';
+  } else if (isNearHome(lat, lon)) {
+    actHtml = '<button type="button" class="tp-btn is-clear" data-home-act="clear">ホーム解除</button>';
+  } else {
+    actHtml =
+      '<button type="button" class="tp-btn" data-home-act="set"' + (canSet ? '' : ' disabled') + '>◎ ホームを変更</button>' +
+      '<button type="button" class="tp-btn is-clear" data-home-act="clear">解除</button>';
+  }
+  const wasHidden = tapProbeEl.hidden;
+  let sizeDirty = wasHidden;
+  if (html !== lastProbeHtml || wasHidden) {
+    tapProbeBodyEl.innerHTML = html;
+    lastProbeHtml = html;
+    sizeDirty = true;
+  }
+  if (actHtml !== lastProbeActHtml || wasHidden) {
+    tapProbeActEl.innerHTML = actHtml;
+    lastProbeActHtml = actHtml;
+    sizeDirty = true;
+  }
+  if (sizeDirty) {
+    tapProbeEl.hidden = false;
+    lastProbeW = tapProbeEl.offsetWidth || 136;
+    lastProbeH = tapProbeEl.offsetHeight || 86;
+  }
+  if (probeMarkerEl.hidden) probeMarkerEl.hidden = false;
+  const [px, py] = xy(lat, lon);
+  probeMarkerEl.style.transform = "translate3d(" + px.toFixed(1) + "px," + py.toFixed(1) + "px,0)";
+  const pw = lastProbeW, ph = lastProbeH;
+  const padX = 10, topSafe = 58, botSafe = 12, offsetY = 38, offsetX = 34;
+  let tx = px - pw / 2;
+  let ty = py - ph - offsetY;
+  if (ty >= topSafe) {
+    tx = Math.max(padX, Math.min(W - pw - padX, tx));
+  } else if (Math.max(topSafe, py + offsetY) + ph <= H - botSafe) {
+    ty = Math.max(topSafe, py + offsetY);
+    tx = Math.max(padX, Math.min(W - pw - padX, tx));
+  } else {
+    tx = (px + offsetX + pw <= W - padX) ? (px + offsetX) : Math.max(padX, px - pw - offsetX);
+    ty = Math.max(topSafe, Math.min(H - ph - botSafe, py - ph / 2));
+  }
+  tapProbeEl.style.transform = "translate3d(" + Math.round(tx) + "px," + Math.round(ty) + "px,0)";
+}
+function depthText(p) {
+  if (!p) return "—";
+  const e = elevAt(p.lat, p.lon);
+  if (e === null) return "—";
+  return e >= 0 ? "陸地" : Math.round(-e) + " m";
+}
+function windLine(p) {
+  if (state.layer === "primary") return "";
+  const dd = dayData(state.date);
+  const miss = '<div class="ro-line"><span class="k">風</span> <span class="num">---° -.- m/s</span></div>';
+  if (!dd.wind || !p) return miss;
+  const w = windAt(p.lat, p.lon, state.t); if (!w) return miss;
+  const sp = Math.hypot(w.u, w.v), from = (vecToDir(w.u, w.v) + 180) % 360;
+  return '<div class="ro-line"><span class="k">風</span> <span class="num">' + pad3(from) + "° " + sp.toFixed(1) + " m/s</span></div>";
+}
+let lastReadoutHtml = "", lastReadoutNeedle = null;
+function updateReadout() {
+  const t = state.t;
+  const isSel = !!state.probe;
+  const target = state.probe || state.home;
+  const hasTarget = !!target;
+  const roCard = document.getElementById("readout");
+  if (roCard) roCard.classList.toggle("is-unset", !hasTarget);
+  const scopeCls = isSel ? " is-sel" : (hasTarget ? "" : " is-unset");
+  const scopeTxt = isSel ? "選択地点" : (hasTarget ? "ホーム地点" : "地点未選択");
+  const scope = '<div class="ro-scope' + scopeCls + '"><span class="ro-dot" aria-hidden="true"></span>' + scopeTxt + '</div>';
+  const tag = '<span class="ro-tag">' + dateTag(state.date) + "</span>";
+  const distLine = (isSel && state.home)
+    ? '<div class="ro-line"><span class="k">ホーム距離</span> <span class="num">' + haversineKm(state.home, target).toFixed(1) + ' km</span></div>'
+    : "";
+  let needle = 0, html = "";
+  if (!hasTarget) {
+    if (state.view === "cur") {
+      html = scope + '<div class="ro-dir num">---<sup>°</sup></div>' +
+        '<div class="ro-big num">-.-- <span class="ro-unit">km/h</span></div>' +
+        '<div class="ro-line ro-hint">海上をタップして計測</div>' + tag;
+    } else {
+      html = scope + '<div class="ro-dir num">---<sup>°</sup></div>' +
+        '<div class="ro-big num">-.- <span class="ro-unit">m</span></div>' +
+        '<div class="ro-line ro-hint">海上をタップして計測</div>' + tag;
+    }
+  } else if (state.view === "cur") {
+    const sm = currentAt(target.lat, target.lon, t);
+    const sp = sm ? Math.hypot(sm.u, sm.v) : null;
+    const dir = sm ? vecToDir(sm.u, sm.v) : null;
+    needle = dir || 0;
+    html = scope + '<div class="ro-dir num">' + (dir === null ? "---" : pad3(dir)) + "<sup>°</sup></div>" +
+      '<div class="ro-big num" style="color:' + (sp === null ? "inherit" : rampColor(CUR_RAMP, sp)) + '">' + (sp === null ? "-.--" : sp.toFixed(2)) + ' <span class="ro-unit">km/h</span></div>' +
+      distLine +
+      '<div class="ro-line"><span class="k">水深</span> ' + depthText(target) + "</div>" + windLine(target) + tag;
+  } else {
+    const wv = waveAt(target.lat, target.lon, t);
+    const h = wv ? wv.h : null, per = wv ? wv.per : null, from = wv ? wv.from : null;
+    const sh = wv ? wv.sh : null, sper = wv ? wv.sper : null, sfrom = wv ? wv.sfrom : null;
+    needle = from || 0;
+    html = scope + '<div class="ro-dir num">' + (from === null ? "---" : pad3(from)) + "<sup>°</sup></div>" +
+      '<div class="ro-big num">' + (h === null ? "-.-" : h.toFixed(1)) + ' <span class="ro-unit">m</span></div>' +
+      '<div class="ro-line"><span class="k">周期</span> <span class="num">' + (per === null ? "-.-" : per.toFixed(1)) + " s</span></div>" +
+      '<div class="ro-line"><span class="k">うねり</span> <span class="num">' + (sh === null ? "-.-" : sh.toFixed(1)) + " m ・ " + (sfrom === null ? "---" : pad3(sfrom)) + "° ・ " + (sper === null ? "-.-" : sper.toFixed(1)) + " s</span></div>" +
+      distLine +
+      '<div class="ro-line"><span class="k">水深</span> ' + depthText(target) + "</div>" + windLine(target) + tag;
+  }
+  if (html !== lastReadoutHtml) {
+    document.getElementById("roMain").innerHTML = html;
+    lastReadoutHtml = html;
+  }
+  const nRound = Math.round(needle * 10) / 10;
+  if (nRound !== lastReadoutNeedle) {
+    document.getElementById("needle").setAttribute("transform", "rotate(" + nRound + " 26 26)");
+    lastReadoutNeedle = nRound;
+  }
+}
+function buildLegend() {
+  let h = '<div>水深 <span style="float:right">m</span></div><div class="bar" style="background:linear-gradient(90deg,#8fd0dd,#4f97b8,#2a628c,#123757)"></div><div class="ticks num"><span>0</span><span>100</span><span>500</span><span>1000+</span></div>';
+  const curBar = '<div class="sec">流速 <span style="float:right">km/h</span></div><div class="bar" style="background:linear-gradient(90deg,' + rampCss(CUR_RAMP) + ')"></div><div class="ticks num"><span>0</span><span>1</span><span>2</span><span>3+</span></div>';
+  const waveBar = '<div class="sec">波高 <span style="float:right">m</span></div><div class="bar" style="background:linear-gradient(90deg,' + rampCss(WAVE_RAMP) + ')"></div><div class="ticks num"><span>0</span><span>1</span><span>2</span><span>3+</span></div><div class="src">太矢印: 波 ・ 細矢印: うねり</div>';
+  const windBar = '<div class="sec">風速 <span style="float:right">m/s</span></div><div class="bar" style="background:linear-gradient(90deg,' + rampCss(WIND_RAMP) + ')"></div><div class="ticks num"><span>0</span><span>5</span><span>10</span><span>15+</span></div>';
+  const bs = 'rgba(245,239,226,.92)';
+  const barbLegend =
+    '<div class="sec">風（矢羽根）<span style="float:right">m/s</span>' +
+    '<div class="barb-grid num">' +
+      '<div class="barb-item"><svg viewBox="0 0 28 16" aria-hidden="true"><circle cx="14" cy="8" r="3.4" fill="none" stroke="' + bs + '" stroke-width="1.3"/></svg><span>凪</span></div>' +
+      '<div class="barb-item"><svg viewBox="0 0 28 16" aria-hidden="true"><g stroke="' + bs + '" stroke-width="1.3" stroke-linecap="round"><line x1="9" y1="4" x2="26" y2="4"/><line x1="9" y1="4" x2="5.6" y2="8.2"/></g></svg><span>2.5</span></div>' +
+      '<div class="barb-item"><svg viewBox="0 0 28 16" aria-hidden="true"><g stroke="' + bs + '" stroke-width="1.3" stroke-linecap="round"><line x1="9" y1="4" x2="26" y2="4"/><line x1="9" y1="4" x2="2.6" y2="12"/></g></svg><span>5</span></div>' +
+      '<div class="barb-item"><svg viewBox="0 0 28 16" aria-hidden="true"><line x1="9" y1="4" x2="26" y2="4" stroke="' + bs + '" stroke-width="1.3" stroke-linecap="round"/><polygon points="9,4 2.6,12 14.5,4" fill="' + bs + '"/></svg><span>10</span></div>' +
+    '</div></div>';
+  const srcs = [];
+  if (state.layer === "wind") {
+    h += windBar;
+    srcs.push("風: Open-Meteo");
+  } else {
+    if (state.view === "cur") {
+      h += curBar;
+      srcs.push("海流: Open-Meteo Marine");
+    } else {
+      h += waveBar;
+      srcs.push("波: Open-Meteo Marine");
+    }
+    if (state.layer === "both") {
+      h += barbLegend;
+      srcs.push("風: Open-Meteo");
+    }
+  }
+  srcs.push("水深: ETOPO1 (NOAA)");
+  h += '<div class="mk-row">' + (state.home ? '<span class="mk-item"><i class="mk-home" aria-hidden="true"></i>ホーム</span>' : '') + '<span class="mk-item"><i class="mk-sel" aria-hidden="true"></i>選択地点</span></div>';
+  h += '<div class="src">' + srcs.join("<br>") + '</div>';
+  document.getElementById("legend").innerHTML = h;
+}
+/* 任意地点（選択地点またはホーム地点）の24時間系列を補間取得（同一条件時はキャッシュ利用） */
+let stripCacheKey = "", stripCacheVal = null;
+function pointSeries24(pt) {
+  if (!pt || onLand(pt.lat, pt.lon)) return { cur: null, wave: null };
+  const dd = dayData(state.date);
+  const curN = dd.cur ? Object.keys(dd.cur).length : 0;
+  const wavN = dd.waves ? Object.keys(dd.waves).length : 0;
+  const ck = state.date + "|" + dd.curState + ":" + curN + "|" + dd.waveState + ":" + wavN + "|" + pt.lat.toFixed(4) + "," + pt.lon.toFixed(4);
+  if (ck === stripCacheKey && stripCacheVal) return stripCacheVal;
+  let cur = null, wave = null;
+  if (dd.cur) {
+    const arr = new Array(25);
+    let any = false;
+    for (let h = 0; h <= 24; h++) {
+      const sm = currentAt(pt.lat, pt.lon, h);
+      if (sm) { arr[h] = Math.hypot(sm.u, sm.v); any = true; }
+      else arr[h] = null;
+    }
+    if (any) cur = arr;
+  }
+  if (dd.waves) {
+    const arr = new Array(25);
+    let any = false;
+    for (let h = 0; h <= 24; h++) {
+      const wv = waveAt(pt.lat, pt.lon, h);
+      if (wv && wv.h !== null) { arr[h] = wv.h; any = true; }
+      else arr[h] = null;
+    }
+    if (any) wave = arr;
+  }
+  stripCacheKey = ck;
+  stripCacheVal = { cur, wave };
+  return stripCacheVal;
+}
+function inWaveBox(pt) {
+  return !!pt && pt.lat >= WLATS[0] && pt.lat <= WLATS[6] && pt.lon >= WLONS[0] && pt.lon <= WLONS[6];
+}
+let lastStripTitleHtml = "";
+function drawStrip() {
+  const c = document.getElementById("stripCv"); if (!c) return;
+  const dd = dayData(state.date);
+  const isSel = !!state.probe;
+  const target = state.probe || state.home;
+  const titleEl = document.getElementById("stripTitle");
+  const titleHtml = isSel
+    ? '<i class="st-dot" style="background:#39e07a" aria-hidden="true"></i>選択地点 ・ 24時間'
+    : target
+      ? '<i class="st-dot" style="background:#ffb35c" aria-hidden="true"></i>ホーム地点 ・ 24時間'
+      : 'ホーム未設定 ・ 24時間';
+  if (titleEl && titleHtml !== lastStripTitleHtml) {
+    titleEl.innerHTML = titleHtml;
+    lastStripTitleHtml = titleHtml;
+  }
+  const land = target ? onLand(target.lat, target.lon) : false;
+  const csN = (target && !land) ? currentAt(target.lat, target.lon, state.t) : null;
+  const spN = csN ? Math.hypot(csN.u, csN.v) : null;
+  const wsN = (target && !land) ? waveAt(target.lat, target.lon, state.t) : null;
+  const hN = wsN ? wsN.h : null;
+  const spTxt = spN === null ? "—" : spN.toFixed(2) + " km/h";
+  const hTxt = hN !== null ? hN.toFixed(1) + " m"
+    : (target && !land && inWaveBox(target) && dd.waveState === "loading") ? "読込中"
+    : (target && !land && inWaveBox(target) && dd.waveState === "idle") ? '— <span class="st-hint">(波で取得)</span>'
+    : "—";
+  document.getElementById("stripVals").innerHTML =
+    '<span class="st-item"><i class="st-dot" style="background:#35e0a0" aria-hidden="true"></i>流速 <b class="num">' + spTxt + '</b></span>' +
+    '<span class="st-item"><i class="st-dot" style="background:#7cc7e8" aria-hidden="true"></i>波高 <b class="num">' + hTxt + "</b></span>";
+  if (!c.clientWidth) return;
+  const g = c.getContext("2d"); if (!g) return;
+  const wpx = c.clientWidth, hpx = 52;
+  if (c.width !== Math.round(wpx * DPR) || c.height !== Math.round(hpx * DPR)) { c.width = wpx * DPR; c.height = hpx * DPR; }
+  g.setTransform(DPR, 0, 0, DPR, 0, 0); g.clearRect(0, 0, wpx, hpx);
+  const ser = target ? pointSeries24(target) : { cur: null, wave: null };
+  const rows = [
+    { vals: ser.cur, color: "#35e0a0", min: 0.6 },
+    { vals: ser.wave, color: "#7cc7e8", min: 0.5 },
+  ];
+  rows.forEach((row, ri) => {
+    const y0 = ri * 26, hh = 23;
+    g.strokeStyle = "rgba(160,210,225,.18)"; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(0, y0 + hh); g.lineTo(wpx, y0 + hh); g.stroke();
+    if (!row.vals) return;
+    let mx = row.min;
+    row.vals.forEach((v) => { if (v !== null && v > mx) mx = v; });
+    mx *= 1.15;
+    g.beginPath(); let started = false;
+    for (let h = 0; h <= 24; h++) {
+      const v = row.vals[h]; if (v === null) { started = false; continue; }
+      const x = h / 24 * wpx, y = y0 + hh - v / mx * (hh - 2);
+      if (!started) { g.moveTo(x, y); started = true; } else g.lineTo(x, y);
+    }
+    g.strokeStyle = row.color; g.lineWidth = 1.6; g.stroke();
+    g.lineTo(state.t / 24 * wpx, y0 + hh); g.closePath();
+  });
+  if (!target || land) {
+    g.fillStyle = "rgba(157,185,198,.72)";
+    g.font = '11px "Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,sans-serif';
+    g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillText(!target ? "海上をタップ、またはホームを設定すると24時間推移を表示" : "陸地のためデータ対象外", wpx / 2, hpx / 2);
+  }
+  const lx = state.t / 24 * wpx;
+  g.strokeStyle = "rgba(255,255,255,.55)"; g.lineWidth = 1;
+  g.beginPath(); g.moveTo(lx, 0); g.lineTo(lx, hpx); g.stroke();
+}
+
+/* ================= 読込・操作・再生 ================= */
+const loadpill = document.getElementById("loadpill"), loadtxt = document.getElementById("loadtxt"),
+      loadfill = document.getElementById("loadfill"), retryBtn = document.getElementById("retry"),
+      playBtn = document.getElementById("playBtn"), slider = document.getElementById("tslider"),
+      tlabel = document.getElementById("tlabel");
+let loadStart = 0;
+function setLoad(frac, txt) {
+  if (frac === null) { loadpill.hidden = true; loadfill.style.width = "0%"; return; }
+  loadpill.hidden = false;
+  loadfill.style.width = Math.round(frac * 100) + "%";
+  const sec = loadStart ? Math.round((Date.now() - loadStart) / 1000) : 0;
+  loadtxt.innerHTML = txt + (rlNote ? '　<span style="font-size:10.5px">' + rlNote + "</span>" : "");
+  loadtxt.dataset.sec = sec;
+}
+function syncTimeUI() {
+  slider.value = state.t;
+  const m = Math.floor(state.t * 60), hh = Math.floor(m / 60), mm = m % 60;
+  tlabel.textContent = (hh >= 24 ? "24:00" : pad(hh) + ":" + pad(mm));
+}
+function setPlaying(on) {
+  state.playing = on && state.loaded;
+  playBtn.textContent = state.playing ? "⏸" : "▶";
+}
+async function loadDay(date) {
+  const dd = dayData(date);
+  retryBtn.hidden = true;
+  if (dd.curState !== "done") {
+    loadStart = Date.now();
+    setLoad(0, "読込中 <span class='num'>0% 0/" + CUR_POINTS.length + "</span>");
+    try {
+      await fetchCurrents(date, (done, total) => {
+        if (state.date !== date) return;
+        setLoad(done / total, "読込中 <span class='num'>" + Math.round(done / total * 100) + "% " + done + "/" + total + " " + Math.round((Date.now() - loadStart) / 1000) + "秒・待機中</span>");
+      });
+    } catch (e) {
+      dd.curState = "idle";
+      if (state.date === date) { setLoad(null); retryBtn.hidden = false; }
+      return;
+    }
+  }
+  setLoad(null);
+  if (state.date !== date) return;
+  state.loaded = true;
+  playBtn.disabled = false; slider.disabled = false;
+  if (dd.waveState === "idle") { const cw = cacheLoad(date, "waves"); if (cw) { dd.waves = cw; dd.waveState = "done"; } }
+  if (state.view === "wave") ensureWaves();
+  if (state.layer !== "primary") ensureWind();
+  if (state.wantPlay && !state.playing) setPlaying(true);
+  draw(); updateReadout(); drawStrip(); updateProbePanel();
+  [shiftStr(date, -1), shiftStr(date, 1)].forEach((d2) => {
+    if (d2 >= MIN_DATE && d2 <= maxDateStr() && dayData(d2).curState === "idle") fetchCurrents(d2, null).catch(() => { dayData(d2).curState = "idle"; });
+  });
+}
+function ensureWind() {
+  const dd = dayData(state.date);
+  if (dd.windState !== "idle") return;
+  fetchWind(state.date).then(() => { draw(); updateReadout(); }).catch(() => { dd.windState = "idle"; });
+}
+function ensureWaves() {
+  const dd = dayData(state.date);
+  if (dd.waveState !== "idle") return;
+  fetchWaves(state.date).then(() => { draw(); drawStrip(); updateReadout(); updateProbePanel(); }).catch(() => { dd.waveState = "idle"; });
+}
+function updateDateUI() {
+  const [y, m, d] = state.date.split("-");
+  document.getElementById("dLabel").textContent = y + "/" + m + "/" + d;
+  document.getElementById("dPrev").disabled = state.date <= MIN_DATE;
+  document.getElementById("dNext").disabled = state.date >= maxDateStr();
+}
+function setDate(s) {
+  if (s < MIN_DATE || s > maxDateStr() || s === state.date) { updateDateUI(); return; }
+  cancelProbeGesture(false);
+  state.date = s; state.tap = null; state.probe = null;
+  state.loaded = dayData(s).curState === "done";
+  playBtn.disabled = !state.loaded; slider.disabled = !state.loaded;
+  if (!state.loaded) setPlaying(false);
+  updateDateUI(); loadDay(s); draw(); updateReadout(); drawStrip(); updateProbePanel();
+}
+document.getElementById("dPrev").addEventListener("click", () => setDate(shiftStr(state.date, -1)));
+document.getElementById("dNext").addEventListener("click", () => setDate(shiftStr(state.date, 1)));
+const stepper = document.getElementById("stepper");
+let stTemp = null;
+function showStepper() {
+  const [y, m, d] = state.date.split("-").map(Number);
+  stTemp = { y, m, d };
+  syncStepper(); stepper.hidden = false;
+}
+function syncStepper() {
+  document.getElementById("stY").textContent = stTemp.y;
+  document.getElementById("stM").textContent = pad(stTemp.m);
+  document.getElementById("stD").textContent = pad(stTemp.d);
+}
+document.getElementById("dLabel").addEventListener("click", () => { stepper.hidden ? showStepper() : (stepper.hidden = true); });
+stepper.querySelectorAll("button[data-k]").forEach((b) => b.addEventListener("click", () => {
+  const k = b.dataset.k, dv = Number(b.dataset.d);
+  stTemp[k] += dv;
+  const dt = new Date(Date.UTC(stTemp.y, stTemp.m - 1, stTemp.d));
+  stTemp = { y: dt.getUTCFullYear(), m: dt.getUTCMonth() + 1, d: dt.getUTCDate() };
+  syncStepper();
+}));
+document.getElementById("stOk").addEventListener("click", () => {
+  stepper.hidden = true;
+  setDate(stTemp.y + "-" + pad(stTemp.m) + "-" + pad(stTemp.d));
+});
+document.getElementById("stCancel").addEventListener("click", () => { stepper.hidden = true; });
+const layerSeg = document.getElementById("layerSeg");
+function setView(v) {
+  cancelProbeGesture(false);
+  if (camAnimId) { cancelAnimationFrame(camAnimId); camAnimId = 0; }
+  camCenter = null;
+  state.view = v; state.layer = "primary"; state.tap = null; state.probe = null;
+  document.getElementById("viewCur").classList.toggle("on", v === "cur");
+  document.getElementById("viewWave").classList.toggle("on", v === "wave");
+  layerSeg.querySelector('[data-layer="primary"]').textContent = v === "cur" ? "海流" : "波";
+  layerSeg.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.layer === "primary"));
+  setupProj(); buildLegend();
+  if (v === "wave") ensureWaves();
+  draw(); updateReadout(); drawStrip(); updateProbePanel();
+}
+document.getElementById("viewCur").addEventListener("click", () => setView("cur"));
+document.getElementById("viewWave").addEventListener("click", () => setView("wave"));
+layerSeg.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
+  state.layer = b.dataset.layer;
+  layerSeg.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+  if (state.layer !== "primary") ensureWind();
+  buildLegend(); draw(); updateReadout();
+}));
+const homeToggle = document.getElementById("homeToggle");
+const HOME_LONG_PRESS_MS = 550;
+let homeLongTimer = 0, suppressHomeClick = false;
+function syncHomeToggle() {
+  const hasHome = !!state.home;
+  homeToggle.textContent = hasHome ? "◎ ホーム" : "◎ ホーム未設定";
+  homeToggle.classList.toggle("on", hasHome);
+  homeToggle.classList.toggle("is-unset", !hasHome);
+  homeToggle.setAttribute("aria-pressed", String(hasHome));
+  homeToggle.title = hasHome ? "タップ: ホームへ移動 / 長押し: ホーム解除" : "海上をタップしてホームを設定";
+}
+function cancelHomeLongPress() {
+  if (homeLongTimer) { clearTimeout(homeLongTimer); homeLongTimer = 0; }
+}
+homeToggle.addEventListener("pointerdown", (e) => {
+  if (e.pointerType === "mouse" && e.button !== 0) return;
+  cancelHomeLongPress();
+  suppressHomeClick = false;
+  if (!state.home) return;
+  homeLongTimer = window.setTimeout(() => {
+    homeLongTimer = 0;
+    suppressHomeClick = true;
+    try { navigator.vibrate?.(12); } catch (_) {}
+    clearHomePoint(false);
+  }, HOME_LONG_PRESS_MS);
+});
+["pointerup", "pointercancel", "pointerleave"].forEach((ev) => {
+  homeToggle.addEventListener(ev, cancelHomeLongPress);
+});
+homeToggle.addEventListener("contextmenu", (e) => { if (state.home) e.preventDefault(); });
+homeToggle.addEventListener("click", () => {
+  cancelHomeLongPress();
+  if (suppressHomeClick) { suppressHomeClick = false; return; }
+  if (!state.home) {
+    showToast("海上をタップして『ホームに設定』を押してください");
+    return;
+  }
+  cancelProbeGesture(false);
+  state.probe = null;
+  state.tap = null;
+  isProbeSliding = false;
+  animateCameraTo(state.home.lat, state.home.lon);
+  updateProbePanel(false);
+  updateReadout();
+  drawStrip();
+});
+slider.addEventListener("input", () => { state.t = parseFloat(slider.value); syncTimeUI(); draw(); updateReadout(); drawStrip(); updateProbePanel(); });
+playBtn.addEventListener("click", () => setPlaying(!state.playing));
+retryBtn.addEventListener("click", () => loadDay(state.date));
+/* §39: 地点パネルの開閉（モバイルでは畳んだ状態が既定。PC幅では CSS の
+   メディアクエリの外側になるため、クラスが付いても見た目は変わらない） */
+const readoutEl = document.getElementById("readout");
+function toggleReadout() {
+  const open = readoutEl.classList.toggle("ro-open");
+  readoutEl.setAttribute("aria-expanded", open ? "true" : "false");
+}
+readoutEl.addEventListener("click", toggleReadout);
+readoutEl.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleReadout(); }
+});
+/* タップ・長押し・マーカースライド計測ジェスチャー */
+const TAP_MAX_MOVE_PX = 10;
+const TAP_MAX_DURATION_MS = 300;
+const MARKER_HIT_RADIUS_PX = 26;
+const MARKER_DRAG_SLOP_PX = 4;
+const LONG_PRESS_MS = 250;
+const activePointers = new Set();
+let probeGesture = null;
+let slideRafId = 0;
+let pendingSlideXY = null;
+function applyProbeAtXY(clientX, clientY, sliding) {
+  const cx = Math.max(0, Math.min(W, clientX));
+  const cy = Math.max(0, Math.min(H, clientY));
+  const p = inv(cx, cy);
+  const hadProbe = !!state.probe;
+  state.probe = { lat: p.lat, lon: p.lon };
+  state.tap = state.probe;
+  isProbeSliding = !!sliding;
+  updateProbePanel(isProbeSliding);
+  updateReadout();
+  drawStrip();
+  if (!hadProbe) draw();
+}
+function scheduleSlideUpdate(x, y) {
+  pendingSlideXY = [x, y];
+  if (!slideRafId) {
+    slideRafId = requestAnimationFrame(() => {
+      slideRafId = 0;
+      if (!pendingSlideXY) return;
+      const [sx, sy] = pendingSlideXY;
+      pendingSlideXY = null;
+      applyProbeAtXY(sx, sy, true);
+    });
+  }
+}
+function clearProbe() {
+  state.probe = null;
+  state.tap = null;
+  isProbeSliding = false;
+  draw();
+  updateProbePanel(false);
+  updateReadout();
+  drawStrip();
+}
+function enterSlidingUI(g) {
+  isProbeSliding = true;
+  document.body.classList.add("is-probing");
+  probeMarkerEl.classList.add("dragging");
+  try { if (g.captureEl && g.captureEl.setPointerCapture) g.captureEl.setPointerCapture(g.id); } catch (_) {}
+}
+function exitSlidingUI(g) {
+  if (g && g.timerId) { clearTimeout(g.timerId); g.timerId = 0; }
+  if (slideRafId) { cancelAnimationFrame(slideRafId); slideRafId = 0; }
+  pendingSlideXY = null;
+  isProbeSliding = false;
+  document.body.classList.remove("is-probing");
+  probeMarkerEl.classList.remove("dragging");
+  if (g && g.captureEl && g.captureEl.releasePointerCapture) {
+    try { g.captureEl.releasePointerCapture(g.id); } catch (_) {}
+  }
+}
+function cancelProbeGesture(finalizeSlide) {
+  if (!probeGesture) return;
+  const g = probeGesture;
+  probeGesture = null;
+  const wasSliding = g.mode === "sliding";
+  exitSlidingUI(g);
+  if (finalizeSlide && wasSliding && state.probe) {
+    updateProbePanel(false);
+    updateReadout();
+    drawStrip();
+  }
+}
+function handleMapTap(clientX, clientY) {
+  if (state.probe) {
+    const [px, py] = xy(state.probe.lat, state.probe.lon);
+    if (Math.hypot(clientX - px, clientY - py) <= MARKER_HIT_RADIUS_PX) {
+      clearProbe();
+      return;
+    }
+  }
+  applyProbeAtXY(clientX, clientY, false);
+}
+function onMapPointerDown(e) {
+  if (e.pointerType === "mouse" && e.button !== 0) return;
+  activePointers.add(e.pointerId);
+  if (activePointers.size > 1) {
+    cancelProbeGesture(true);
+    return;
+  }
+  cancelProbeGesture(false);
+  let onMarker = false, grabDx = 0, grabDy = 0;
+  if (state.probe) {
+    const [px, py] = xy(state.probe.lat, state.probe.lon);
+    if (Math.hypot(e.clientX - px, e.clientY - py) <= MARKER_HIT_RADIUS_PX) {
+      onMarker = true;
+      grabDx = e.clientX - px;
+      grabDy = e.clientY - py;
+    }
+  }
+  const g = {
+    id: e.pointerId,
+    startX: e.clientX, startY: e.clientY,
+    curX: e.clientX, curY: e.clientY,
+    startT: e.timeStamp,
+    mode: onMarker ? "marker-hold" : "pending",
+    grabDx, grabDy,
+    timerId: 0,
+    captureEl: e.currentTarget,
+  };
+  probeGesture = g;
+  if (onMarker) {
+    document.body.classList.add("is-probing");
+    try { if (g.captureEl && g.captureEl.setPointerCapture) g.captureEl.setPointerCapture(g.id); } catch (_) {}
+  } else {
+    g.timerId = window.setTimeout(() => {
+      if (probeGesture !== g || g.mode !== "pending" || activePointers.size !== 1) return;
+      g.timerId = 0;
+      g.mode = "sliding";
+      try { navigator.vibrate?.(10); } catch (_) {}
+      enterSlidingUI(g);
+      applyProbeAtXY(g.curX, g.curY, true);
+    }, LONG_PRESS_MS);
+  }
+}
+window.addEventListener("pointermove", (e) => {
+  const g = probeGesture;
+  if (!g || g.id !== e.pointerId) return;
+  g.curX = e.clientX;
+  g.curY = e.clientY;
+  const dist = Math.hypot(e.clientX - g.startX, e.clientY - g.startY);
+  if (g.mode === "pending") {
+    if (dist > TAP_MAX_MOVE_PX) {
+      if (g.timerId) { clearTimeout(g.timerId); g.timerId = 0; }
+      g.mode = "pan";
+    }
+  } else if (g.mode === "marker-hold") {
+    if (dist > MARKER_DRAG_SLOP_PX) {
+      g.mode = "sliding";
+      enterSlidingUI(g);
+      scheduleSlideUpdate(e.clientX - g.grabDx, e.clientY - g.grabDy);
+    }
+  } else if (g.mode === "sliding") {
+    scheduleSlideUpdate(e.clientX - g.grabDx, e.clientY - g.grabDy);
+  }
+});
+function endMapPointer(e, isCancel) {
+  activePointers.delete(e.pointerId);
+  const g = probeGesture;
+  if (!g || g.id !== e.pointerId) return;
+  probeGesture = null;
+  const mode = g.mode;
+  exitSlidingUI(g);
+  if (mode === "sliding") {
+    if (!isCancel) {
+      applyProbeAtXY(e.clientX - g.grabDx, e.clientY - g.grabDy, false);
+    } else if (state.probe) {
+      updateProbePanel(false);
+      updateReadout();
+    }
+    return;
+  }
+  if (isCancel || mode === "pan") return;
+  if (mode === "marker-hold") {
+    if ((e.timeStamp - g.startT) <= TAP_MAX_DURATION_MS) {
+      clearProbe();
+    }
+    return;
+  }
+  if (mode === "pending") {
+    if (Math.hypot(e.clientX - g.startX, e.clientY - g.startY) <= TAP_MAX_MOVE_PX &&
+        (e.timeStamp - g.startT) <= TAP_MAX_DURATION_MS) {
+      handleMapTap(e.clientX, e.clientY);
+    }
+  }
+}
+window.addEventListener("touchmove", (e) => {
+  if (probeGesture && (probeGesture.mode === "sliding" || probeGesture.mode === "marker-hold") && e.touches.length === 1) {
+    if (e.cancelable) e.preventDefault();
+  }
+}, { passive: false });
+cv.addEventListener("contextmenu", (e) => e.preventDefault());
+probeMarkerEl.addEventListener("contextmenu", (e) => e.preventDefault());
+cv.addEventListener("pointerdown", onMapPointerDown);
+probeMarkerEl.addEventListener("pointerdown", onMapPointerDown);
+window.addEventListener("pointerup", (e) => endMapPointer(e, false));
+window.addEventListener("pointercancel", (e) => endMapPointer(e, true));
+let lastTs = 0;
+function loop(ts) {
+  if (state.playing) {
+    const dt = Math.min(100, ts - lastTs);
+    state.t = (state.t + dt * 24 / 30000) % 24;
+    syncTimeUI(); draw(); updateReadout(); drawStrip(); updateProbePanel();
+  }
+  lastTs = ts;
+  requestAnimationFrame(loop);
+}
+/* ================= 初期化 ================= */
+syncHomeToggle();
+buildLegend();
+updateDateUI();
+slider.value = state.t;
+syncTimeUI();
+window.addEventListener("resize", resize);
+resize();
+updateReadout();
+loadDay(state.date);
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
